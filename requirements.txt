@@ -1,0 +1,2 @@
+# Core dependencies placeholder
+# Add AI, rendering and media libraries during integration phase
