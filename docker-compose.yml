@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  stickman-studio:
+    build: .
+    container_name: stickman-studio
+    env_file:
+      - .env
+    volumes:
+      - ./outputs:/app/outputs
+      - ./assets:/app/assets
+    restart: unless-stopped
