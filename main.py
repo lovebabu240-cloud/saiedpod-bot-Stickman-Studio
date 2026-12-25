@@ -1,9 +1,20 @@
-"""Stickman Studio automation engine starter."""
+"""Stickman Studio automation engine entrypoint."""
 
 from datetime import datetime
 
+try:
+    from src.pipeline_runner import PipelineRunner
+except ImportError:
+    PipelineRunner = None
+
 
 def run_pipeline():
+    print(f"Stickman Studio started: {datetime.now().isoformat()}")
+
+    if PipelineRunner:
+        runner = PipelineRunner()
+        return runner.run()
+
     stages = [
         "idea_generation",
         "script_generation",
@@ -11,7 +22,6 @@ def run_pipeline():
         "render_pipeline",
         "quality_check",
     ]
-    print(f"Stickman Studio started: {datetime.now().isoformat()}")
     for stage in stages:
         print(f"[READY] {stage}")
 
