@@ -1,6 +1,6 @@
 """Stickman Studio unified runner."""
 
-from src.orchestrator import ProductionOrchestrator
+from automation.orchestrator import ProductionOrchestrator
 
 
 def main():
