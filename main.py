@@ -3,7 +3,7 @@
 from datetime import datetime
 
 try:
-    from src.pipeline_runner import PipelineRunner
+    from automation.pipeline_runner import PipelineRunner
 except ImportError:
     PipelineRunner = None
 
