@@ -22,6 +22,7 @@ class UploadResult:
     status: str
     title: str
     video_path: str
+    reason: str | None = None
 
 
 class YouTubeUploader:
@@ -29,13 +30,17 @@ class YouTubeUploader:
         self.client_id = os.getenv("YOUTUBE_CLIENT_ID")
         self.client_secret = os.getenv("YOUTUBE_CLIENT_SECRET")
         self.refresh_token = os.getenv("YOUTUBE_REFRESH_TOKEN")
-        if not all([self.client_id, self.client_secret, self.refresh_token]):
+
+    def is_configured(self) -> bool:
+        return all([self.client_id, self.client_secret, self.refresh_token])
+
+    def _credentials(self) -> Credentials:
+        if not self.is_configured():
             raise RuntimeError(
                 "Missing YouTube OAuth environment variables. Set YOUTUBE_CLIENT_ID, "
                 "YOUTUBE_CLIENT_SECRET, and YOUTUBE_REFRESH_TOKEN."
             )
 
-    def _credentials(self) -> Credentials:
         credentials = Credentials(
             token=None,
             refresh_token=self.refresh_token,
@@ -69,6 +74,16 @@ class YouTubeUploader:
         video_path = Path(video_path)
         if not video_path.exists():
             raise FileNotFoundError(f"Video not found: {video_path}")
+
+        if not self.is_configured():
+            result = UploadResult(
+                video_id="",
+                status="skipped",
+                title=title,
+                video_path=str(video_path),
+                reason="missing_youtube_oauth_credentials",
+            )
+            return asdict(result)
 
         youtube = self._service()
         body = {
