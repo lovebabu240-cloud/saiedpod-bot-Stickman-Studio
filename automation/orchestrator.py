@@ -52,6 +52,11 @@ class ProductionOrchestrator:
         if not topic:
             raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
 
+        # Validate OAuth before rendering so a bad client ID does not waste
+        # a full render. Dry runs deliberately do not contact Google.
+        if not dry_run:
+            self.uploader.validate_credentials()
+
         script_packet = self.script_generator.generate_script(topic)
         script_text = (script_packet.get("script") or "").strip()
         if not script_text:

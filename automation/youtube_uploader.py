@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -26,10 +27,21 @@ class UploadResult:
 
 
 class YouTubeUploader:
+    """YouTube OAuth client with an explicit preflight before production work."""
+
     def __init__(self) -> None:
-        self.client_id = os.getenv("YOUTUBE_CLIENT_ID")
-        self.client_secret = os.getenv("YOUTUBE_CLIENT_SECRET")
-        self.refresh_token = os.getenv("YOUTUBE_REFRESH_TOKEN")
+        self.client_id = self._clean_secret("YOUTUBE_CLIENT_ID")
+        self.client_secret = self._clean_secret("YOUTUBE_CLIENT_SECRET")
+        self.refresh_token = self._clean_secret("YOUTUBE_REFRESH_TOKEN")
+        self._cached_credentials: Credentials | None = None
+
+    @staticmethod
+    def _clean_secret(name: str) -> str | None:
+        value = os.getenv(name)
+        if value is None:
+            return None
+        cleaned = value.strip().strip('"').strip("'").strip()
+        return cleaned or None
 
     def is_configured(self) -> bool:
         return all([self.client_id, self.client_secret, self.refresh_token])
@@ -40,6 +52,8 @@ class YouTubeUploader:
                 "Missing YouTube OAuth environment variables. Set YOUTUBE_CLIENT_ID, "
                 "YOUTUBE_CLIENT_SECRET, and YOUTUBE_REFRESH_TOKEN."
             )
+        if self._cached_credentials is not None and self._cached_credentials.valid:
+            return self._cached_credentials
 
         credentials = Credentials(
             token=None,
@@ -49,8 +63,31 @@ class YouTubeUploader:
             client_secret=self.client_secret,
             scopes=SCOPES,
         )
-        credentials.refresh(Request())
+        try:
+            credentials.refresh(Request())
+        except RefreshError as exc:
+            details = str(exc).lower()
+            if "invalid_client" in details or "oauth client was not found" in details:
+                raise RuntimeError(
+                    "YouTube OAuth rejected the configured client (invalid_client). "
+                    "In GitHub Settings > Secrets and variables > Actions, replace "
+                    "YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET with the matching "
+                    "active OAuth 2.0 client from Google Cloud Console. "
+                    "YOUTUBE_REFRESH_TOKEN must have been generated for that exact "
+                    "client. If the OAuth client was deleted or recreated, generate a "
+                    "new refresh token with the new client and update all three secrets."
+                ) from None
+            raise RuntimeError(
+                "YouTube OAuth refresh failed. Check that the refresh token is valid, "
+                "has the YouTube upload scope, and belongs to the configured OAuth client."
+            ) from exc
+
+        self._cached_credentials = credentials
         return credentials
+
+    def validate_credentials(self) -> None:
+        """Refresh credentials now so OAuth failures happen before rendering."""
+        self._credentials()
 
     def _service(self):
         return build("youtube", "v3", credentials=self._credentials())
@@ -74,16 +111,14 @@ class YouTubeUploader:
         video_path = Path(video_path)
         if not video_path.exists():
             raise FileNotFoundError(f"Video not found: {video_path}")
-
         if not self.is_configured():
-            result = UploadResult(
+            return asdict(UploadResult(
                 video_id="",
                 status="skipped",
                 title=title,
                 video_path=str(video_path),
                 reason="missing_youtube_oauth_credentials",
-            )
-            return asdict(result)
+            ))
 
         youtube = self._service()
         body = {
@@ -102,5 +137,9 @@ class YouTubeUploader:
         request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
         response = self._resumable_upload(request)
         video_id = response.get("id", "") if isinstance(response, dict) else ""
-        result = UploadResult(video_id=video_id, status="uploaded", title=title, video_path=str(video_path))
-        return asdict(result)
+        return asdict(UploadResult(
+            video_id=video_id,
+            status="uploaded",
+            title=title,
+            video_path=str(video_path),
+        ))

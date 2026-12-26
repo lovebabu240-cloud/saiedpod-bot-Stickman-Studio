@@ -50,3 +50,36 @@ def test_uploader_skips_without_oauth_credentials(tmp_path: Path, monkeypatch):
 
     assert result["status"] == "skipped"
     assert result["reason"] == "missing_youtube_oauth_credentials"
+
+
+
+def test_oauth_invalid_client_has_actionable_message(monkeypatch):
+    from google.auth.exceptions import RefreshError
+    from google.oauth2.credentials import Credentials
+    import pytest
+
+    monkeypatch.setenv("YOUTUBE_CLIENT_ID", "client-id")
+    monkeypatch.setenv("YOUTUBE_CLIENT_SECRET", "client-secret")
+    monkeypatch.setenv("YOUTUBE_REFRESH_TOKEN", "refresh-token")
+
+    def reject_client(self, request):
+        raise RefreshError("invalid_client: The OAuth client was not found.")
+
+    monkeypatch.setattr(Credentials, "refresh", reject_client)
+    with pytest.raises(RuntimeError, match="invalid_client") as error:
+        YouTubeUploader().validate_credentials()
+
+    assert "YOUTUBE_CLIENT_ID" in str(error.value)
+    assert "YOUTUBE_REFRESH_TOKEN" in str(error.value)
+
+
+def test_oauth_secrets_are_trimmed(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_CLIENT_ID", '"client-id" ')
+    monkeypatch.setenv("YOUTUBE_CLIENT_SECRET", " client-secret ")
+    monkeypatch.setenv("YOUTUBE_REFRESH_TOKEN", "'refresh-token'")
+
+    uploader = YouTubeUploader()
+
+    assert uploader.client_id == "client-id"
+    assert uploader.client_secret == "client-secret"
+    assert uploader.refresh_token == "refresh-token"
