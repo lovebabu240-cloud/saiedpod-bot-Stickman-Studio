@@ -4,19 +4,39 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   integration:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Install dependencies
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install eSpeak NG
         run: |
-          pip install -r requirements.txt || true
-      - name: Run validation
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends espeak-ng
+      - name: Install Python dependencies
         run: |
-          python main.py
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Render an end-to-end dry run
+        run: python run.py --dry-run
+      - name: Verify MP4 and run report exist
+        run: |
+          test -s artifacts/run_result.json
+          find artifacts/videos -maxdepth 1 -type f -name '*.mp4' -size +0c | grep -q .
+      - name: Upload test render
+        uses: actions/upload-artifact@v4
+        with:
+          name: stickman-studio-integration-render
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7

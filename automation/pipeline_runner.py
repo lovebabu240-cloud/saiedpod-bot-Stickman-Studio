@@ -3,25 +3,27 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Dict
+from typing import Any
 
 from automation.orchestrator import ProductionOrchestrator
 
 
 class PipelineRunner:
-    """Thin wrapper used by the entrypoints and workflow."""
+    """Thin wrapper used by the CLI and GitHub Actions workflow."""
 
     def __init__(self) -> None:
         self.orchestrator = ProductionOrchestrator()
 
-    def run(self, topic: str | None = None) -> Dict[str, Any]:
-        topic = topic or os.getenv("STICKMAN_TOPIC")
-        return self.orchestrator.run(topic)
+    def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+        selected_topic = (topic or os.getenv("STICKMAN_TOPIC") or "daily stickman studio update").strip()
+        return self.orchestrator.run(selected_topic, dry_run=dry_run)
 
 
-def run_pipeline(topic: str | None = None) -> Dict[str, Any]:
-    return PipelineRunner().run(topic)
+def run_pipeline(topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+    return PipelineRunner().run(topic=topic, dry_run=dry_run)
 
 
 if __name__ == "__main__":
-    print(run_pipeline())
+    import json
+
+    print(json.dumps(run_pipeline(), ensure_ascii=False, indent=2))

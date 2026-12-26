@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import os
-from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from ai.quality import QualityChecker
 from ai.scene_planner import ScenePlanner
@@ -18,7 +17,7 @@ from automation.youtube_uploader import YouTubeUploader
 
 
 class ProductionOrchestrator:
-    """End-to-end content pipeline for Stickman Studio."""
+    """End-to-end content pipeline: script, validation, narration, render, and upload."""
 
     def __init__(self, output_dir: str | Path = "artifacts") -> None:
         self.output_dir = Path(output_dir)
@@ -31,27 +30,32 @@ class ProductionOrchestrator:
         self.uploader = YouTubeUploader()
 
     def _build_title(self, topic: str) -> str:
-        return f"Stickman Studio: {topic[:70].strip()}".strip()
+        return f"Stickman Studio: {topic[:70].strip()}".strip()[:100]
 
     def _build_description(self, topic: str, script: str, scene_count: int) -> str:
-        timestamp = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         return (
-            f"Automated Stickman Studio upload about {topic}.\n\n"
+            f"Automated Stickman Studio video about {topic}.\n\n"
             f"Scenes: {scene_count}\n"
             f"Generated: {timestamp}\n\n"
-            f"Script preview:\n{script[:1000]}"
+            f"Script:\n{script[:1500]}\n\n"
+            "#StickmanStudio #Animation #Shorts"
         )
 
     def _build_tags(self, topic: str) -> list[str]:
-        base_tags = ["stickman studio", "automation", "youtube shorts"]
+        base_tags = ["stickman studio", "animation", "youtube shorts"]
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
-    def run(self, topic: str | None = None) -> Dict[str, Any]:
+    def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
         topic = (topic or os.getenv("STICKMAN_TOPIC") or "daily stickman studio update").strip()
+        if not topic:
+            raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
 
         script_packet = self.script_generator.generate_script(topic)
-        script_text = script_packet.get("script") or f"Today we cover {topic}."
+        script_text = (script_packet.get("script") or "").strip()
+        if not script_text:
+            raise ValueError("Script generation returned empty content.")
 
         validation = self.validator.validate_script(script_text)
         if not validation["valid"]:
@@ -68,35 +72,48 @@ class ProductionOrchestrator:
                     "index": 1,
                     "description": script_text,
                     "duration_seconds": 5,
-                    "characters": [],
-                    "actions": [],
+                    "characters": ["stickman"],
+                    "actions": ["present the topic"],
                 }
             ]
 
+        artifact_name = self.renderer.make_output_name(topic)
         voice_profile = VoiceProfile(name=os.getenv("VOICE_NAME", "stickman-neutral"))
-        voice_packet = self.voice_generator.generate(script_text, voice_profile)
+        voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
+        voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
 
         title = self._build_title(topic)
         description = self._build_description(topic, script_text, len(scenes))
         tags = self._build_tags(topic)
-
         render_result = self.renderer.render(
             title=title,
             description=description,
             scenes=scenes,
-            output_name=self.renderer.make_output_name(topic),
+            output_name=artifact_name,
+            audio_path=voice_packet.get("audio_path"),
         )
 
-        upload_result = self.uploader.upload(
-            video_path=render_result["video_path"],
-            title=title,
-            description=description,
-            tags=tags,
-            privacy_status=os.getenv("YOUTUBE_PRIVACY_STATUS", "private"),
-        )
+        privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
+        if dry_run:
+            upload_result = {
+                "video_id": "",
+                "status": "skipped",
+                "title": title,
+                "video_path": render_result["video_path"],
+                "reason": "dry_run",
+            }
+        else:
+            upload_result = self.uploader.upload(
+                video_path=render_result["video_path"],
+                title=title,
+                description=description,
+                tags=tags,
+                privacy_status=privacy_status,
+            )
 
+        pipeline_status = "completed" if upload_result["status"] == "uploaded" else "rendered_upload_skipped"
         return {
-            "status": "completed",
+            "status": pipeline_status,
             "topic": topic,
             "title": title,
             "description": description,
