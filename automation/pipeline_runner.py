@@ -9,16 +9,18 @@ from automation.orchestrator import ProductionOrchestrator
 
 
 class PipelineRunner:
-    def __init__(self, topic: str | None = None) -> None:
-        self.topic = topic or os.getenv("STICKMAN_TOPIC") or "daily stickman studio update"
+    """Thin wrapper used by the entrypoints and workflow."""
+
+    def __init__(self) -> None:
         self.orchestrator = ProductionOrchestrator()
 
-    def run(self) -> Dict[str, Any]:
-        return self.orchestrator.run(self.topic)
+    def run(self, topic: str | None = None) -> Dict[str, Any]:
+        topic = topic or os.getenv("STICKMAN_TOPIC")
+        return self.orchestrator.run(topic)
 
 
-def run_pipeline() -> Dict[str, Any]:
-    return PipelineRunner().run()
+def run_pipeline(topic: str | None = None) -> Dict[str, Any]:
+    return PipelineRunner().run(topic)
 
 
 if __name__ == "__main__":
