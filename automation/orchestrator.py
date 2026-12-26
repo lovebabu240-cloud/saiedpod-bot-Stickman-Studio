@@ -11,7 +11,7 @@ from ai.quality import QualityChecker
 from ai.scene_planner import ScenePlanner
 from ai.script_engine import ScriptGenerator
 from ai.validators import AIValidator
-from ai.voice import VoiceGenerator, VoiceProfile
+from automation.voice import VoiceGenerator, VoiceProfile
 from automation.video_renderer import VideoRenderer
 from automation.youtube_uploader import YouTubeUploader
 
