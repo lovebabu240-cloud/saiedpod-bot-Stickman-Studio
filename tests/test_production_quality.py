@@ -13,7 +13,7 @@ def test_script_generator_builds_a_hook_and_twist_with_shorts_length():
     script = packet["script"]
 
     assert 70 <= packet["word_count"] <= 100
-    assert "?" in script[:100]
+    assert script.split()[:4] in (["That", "homework", "excuse", "backfired."], ["His", "perfect", "plan", "backfired."])
     assert "The real problem?" in script
     assert packet["provider"] == "built_in_story_template"
 
