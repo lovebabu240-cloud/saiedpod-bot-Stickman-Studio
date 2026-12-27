@@ -9,7 +9,7 @@ import re
 class ScenePlanner:
     """Create a visual beat about every two seconds, preserving spoken word order."""
 
-    WORDS_PER_SHOT = 5
+    WORDS_PER_SHOT = 4
     ACTIONS = ("walk", "think", "run", "point", "shock", "facepalm", "celebrate")
 
     @staticmethod
