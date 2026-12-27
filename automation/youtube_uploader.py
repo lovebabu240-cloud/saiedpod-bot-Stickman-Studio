@@ -15,6 +15,7 @@ from googleapiclient.http import MediaFileUpload
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 TOKEN_URI = "https://oauth2.googleapis.com/token"
+ALLOWED_PRIVACY_STATUSES = {"private", "unlisted", "public"}
 
 
 @dataclass
@@ -100,6 +101,16 @@ class YouTubeUploader:
                 print(f"Upload progress: {int(status.progress() * 100)}%")
         return response
 
+    def _normalize_tags(self, tags: Iterable[str] | None) -> list[str]:
+        cleaned: list[str] = []
+        for tag in tags or []:
+            value = str(tag).strip()
+            if value and value not in cleaned:
+                cleaned.append(value)
+            if len(cleaned) >= 10:
+                break
+        return cleaned
+
     def upload(
         self,
         video_path: str | Path,
@@ -120,12 +131,19 @@ class YouTubeUploader:
                 reason="missing_youtube_oauth_credentials",
             ))
 
+        privacy_status = (privacy_status or "private").strip().lower()
+        if privacy_status not in ALLOWED_PRIVACY_STATUSES:
+            raise ValueError(
+                f"Invalid privacy_status={privacy_status!r}. Use one of: private, unlisted, public."
+            )
+
+        normalized_tags = self._normalize_tags(tags)
         youtube = self._service()
         body = {
             "snippet": {
                 "title": title[:100],
-                "description": description,
-                "tags": list(tags or []),
+                "description": description[:5000],
+                "tags": normalized_tags,
                 "categoryId": "22",
             },
             "status": {
