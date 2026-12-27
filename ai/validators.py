@@ -16,7 +16,8 @@ class AIValidator:
             return {"valid": False, "errors": errors}
 
         words = re.findall(r"\b\w+\b", text)
-        if len(words) < 55:
+        # Short-form Stickman scripts are intentionally compact.
+        if len(words) < 20:
             errors.append("script_too_short")
         if len(words) > 180:
             errors.append("script_too_long")
@@ -28,8 +29,15 @@ class AIValidator:
         if not any(token in text.lower() for token in ("?", "!", "suddenly", "but", "then", "wrong", "fail")):
             errors.append("weak_hook_or_punchline")
 
-        unique_ratio = len(set(word.lower() for word in words)) / max(1, len(words))
-        if unique_ratio < 0.48:
+        stop_words = {
+            "a", "an", "and", "the", "to", "of", "in", "on", "for", "with", "at", "by",
+            "is", "it", "he", "she", "they", "we", "you", "this", "that", "these", "those",
+            "then", "but", "so", "as", "from", "into", "out", "up", "down", "his", "her",
+            "their", "our", "your", "its", "be", "was", "were", "are", "am", "been",
+        }
+        content_words = [word.lower() for word in words if word.lower() not in stop_words]
+        unique_ratio = len(set(content_words)) / max(1, len(content_words))
+        if content_words and unique_ratio < 0.4:
             errors.append("repetitive_script")
 
         return {
