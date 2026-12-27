@@ -10,9 +10,17 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
+    env:
+      AI_PROVIDER: openai
+      OPENAI_MODEL: gpt-6-luna
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Verify required AI secret
+        shell: bash
+        run: |
+          test -n "$OPENAI_API_KEY" || { echo "::error::Missing repository secret OPENAI_API_KEY"; exit 1; }
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -29,10 +37,55 @@ jobs:
           pip install -r requirements.txt
       - name: Render an end-to-end dry run
         run: python run.py --dry-run
-      - name: Verify MP4 and run report exist
+      - name: Verify production-grade render metrics
+        shell: bash
         run: |
           test -s artifacts/run_result.json
           find artifacts/videos -maxdepth 1 -type f -name '*.mp4' -size +0c | grep -q .
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+
+          report = json.loads(Path('artifacts/run_result.json').read_text(encoding='utf-8'))
+          render = report.get('render', {})
+          voice = report.get('voice', {})
+          issues = []
+
+          if not str(report.get('script_provider', '')).startswith('openai'):
+              issues.append('script_provider_not_openai')
+          if int(render.get('width') or 0) != 1080 or int(render.get('height') or 0) != 1920:
+              issues.append('render_not_1080x1920')
+          if float(render.get('fps') or 0) < 30:
+              issues.append('render_fps_below_30')
+          duration = float(render.get('duration_seconds') or 0)
+          if not 25 <= duration <= 40:
+              issues.append('render_duration_outside_25_to_40_seconds')
+          if int(render.get('scene_count') or 0) < 12:
+              issues.append('insufficient_scene_changes')
+          if not render.get('word_level_captions'):
+              issues.append('word_level_captions_missing')
+          if render.get('scene_timing_mode') != 'word_boundaries':
+              issues.append('scene_timing_not_word_boundaries')
+          if render.get('audio') != 'voice_music_sfx_mixed':
+              issues.append('audio_mix_not_complete')
+          if float(render.get('static_ratio') or 1.0) > 0.40:
+              issues.append('too_many_static_frames')
+          if not render.get('voice_present'):
+              issues.append('voice_missing_in_render')
+          if voice.get('provider') != 'edge_tts_neural':
+              issues.append('voice_not_edge_tts_neural')
+          if not voice.get('word_alignment_complete'):
+              issues.append('voice_word_alignment_incomplete')
+          if len(voice.get('word_timestamps') or []) != int(voice.get('word_count') or 0):
+              issues.append('word_timestamp_count_mismatch')
+          if issues:
+              print('Integration validation failed:')
+              for issue in issues:
+                  print(f'- {issue}')
+              sys.exit(1)
+          print('Integration validation passed.')
+          PY
       - name: Upload test render
         uses: actions/upload-artifact@v4
         with:
