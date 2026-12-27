@@ -181,7 +181,7 @@ class VideoRenderer:
             (left_shoulder, left_arm[0], left_arm[1]),
             (right_shoulder, right_arm[0], right_arm[1]),
         ):
-            draw.line((shoulder, elbow, wrist), fill=stroke, width=limb, joint="curve")
+            draw.line((shoulder, (elbow_x, elbow_y), wrist), fill=stroke, width=limb, joint="curve")
             draw.ellipse((elbow_x - 10, elbow_y - 10, elbow_x + 10, elbow_y + 10), fill=stroke)
 
         if action in {"jump", "celebrate"}:
