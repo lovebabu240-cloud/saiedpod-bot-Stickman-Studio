@@ -89,7 +89,8 @@ def test_scene_planner_creates_caption_sized_shots_with_word_spans():
     scenes = ScenePlanner().plan(script)
 
     assert len(scenes) >= 12
-    assert all(3 <= len(scene["caption"].split()) <= 4 for scene in scenes)
+    assert all(len(scene["caption"].split()) == 5 for scene in scenes[:-1])
+    assert 1 <= len(scenes[-1]["caption"].split()) <= 5
     assert scenes[0]["word_start"] == 0
     assert scenes[-1]["word_end"] == len(script.split())
     assert all(
