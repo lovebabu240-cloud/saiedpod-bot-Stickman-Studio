@@ -48,7 +48,7 @@ class ScriptGenerator:
         }
         return {
             "title": scene_labels.get(index, f"Beat {index}"),
-            "description": descriptions.get(index, f"A fast-moving beat for {topic}.") ,
+            "description": descriptions.get(index, f"A fast-moving beat for {topic}."),
             "duration_seconds": 7 if index == 4 else 6,
             "characters": ["stickman"],
             "actions": actions.get(index, ["react"]),
@@ -64,7 +64,7 @@ class ScriptGenerator:
             f"{hook} The stickman tries to keep things under control, but each fix creates a bigger problem. "
             f"Scene 1 shows the first reaction, Scene 2 pushes the chaos higher, Scene 3 turns the plan upside down, "
             f"and Scene 4 lands the punchline when the last move backfires in front of everyone. "
-            f"That keeps this {style} short fast, funny, and easy to follow for {topic}."
+            f"That keeps this {style} short, fast, funny, and easy to follow for {topic}."
         )
         return {
             "topic": topic,
@@ -136,9 +136,9 @@ class ScriptGenerator:
 
         estimated = sum(int(scene.get("duration_seconds") or 0) for scene in scenes)
         if estimated < 25:
-            bump = math.ceil((25 - estimated) / len(scenes))
+            target_per_scene = max(6, math.ceil(25 / len(scenes)))
             for scene in scenes:
-                scene["duration_seconds"] = min(8, int(scene.get("duration_seconds") or 0) + bump)
+                scene["duration_seconds"] = max(int(scene.get("duration_seconds") or 0), min(8, target_per_scene))
             estimated = sum(int(scene.get("duration_seconds") or 0) for scene in scenes)
 
         script = str(normalized.get("script") or "").strip()
