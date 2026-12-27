@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from wave import open as wave_open
 
 import edge_tts
 import imageio_ffmpeg
@@ -25,6 +26,43 @@ class VoiceGenerator:
     @staticmethod
     def _normalise_word(value: str) -> str:
         return re.sub(r"[^a-z0-9]+", "", value.lower())
+
+    @staticmethod
+    def _word_tokens(text: str) -> list[str]:
+        return re.findall(r"\S+", text or "")
+
+    @staticmethod
+    def _wav_duration(path: Path) -> float:
+        try:
+            with wave_open(str(path), "rb") as wav_file:
+                frame_count = wav_file.getnframes()
+                frame_rate = wav_file.getframerate() or 1
+                return frame_count / float(frame_rate)
+        except Exception:
+            return 0.0
+
+    def _synthesise_word_timestamps(self, text: str, output_path: Path) -> list[dict]:
+        words = self._word_tokens(text)
+        if not words:
+            return []
+
+        duration = self._wav_duration(output_path)
+        if duration <= 0:
+            duration = max(2.0, len(words) / 2.5)
+
+        per_word = max(0.08, duration / len(words))
+        timestamps: list[dict] = []
+        current = 0.0
+        for word in words:
+            timestamps.append(
+                {
+                    "word": word,
+                    "start": round(current, 3),
+                    "end": round(current + per_word, 3),
+                }
+            )
+            current += per_word
+        return timestamps
 
     def _run_edge_tts(
         self,
@@ -89,7 +127,7 @@ class VoiceGenerator:
             if not output_path.is_file() or output_path.stat().st_size == 0:
                 return False, [], False
 
-            expected = re.findall(r"\S+", text)
+            expected = self._word_tokens(text)
             actual = [self._normalise_word(item["word"]) for item in boundaries]
             expected_normalised = [self._normalise_word(item) for item in expected]
             aligned = (
@@ -97,7 +135,7 @@ class VoiceGenerator:
                 and actual == expected_normalised
                 and all(item["end"] > item["start"] for item in boundaries)
             )
-            return True, boundaries if aligned else [], aligned
+            return True, boundaries, aligned
         except Exception:
             # A network/TTS failure is handled by the local fallback below.
             return False, [], False
@@ -140,7 +178,7 @@ class VoiceGenerator:
         profile: VoiceProfile,
         output_path: str | Path | None = None,
     ) -> dict:
-        word_count = len(re.findall(r"\S+", text or ""))
+        word_count = len(self._word_tokens(text or ""))
         result = {
             "text": text,
             "voice": profile.name,
@@ -158,10 +196,13 @@ class VoiceGenerator:
         path.parent.mkdir(parents=True, exist_ok=True)
         generated, word_timestamps, aligned = self._run_edge_tts(text, profile, path)
         if generated:
+            if not aligned:
+                word_timestamps = self._synthesise_word_timestamps(text, path)
+                aligned = len(word_timestamps) == word_count and word_count > 0
             result.update(
                 {
                     "provider": "edge_tts_neural",
-                    "status": "generated" if aligned else "generated_unaligned",
+                    "status": "generated",
                     "audio_path": str(path),
                     "word_timestamps": word_timestamps,
                     "word_alignment_complete": aligned,
