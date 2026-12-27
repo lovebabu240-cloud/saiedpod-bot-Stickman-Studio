@@ -1,4 +1,4 @@
-"""Turn narration into short, caption-sized animated shots."""
+"""Turn narration into short caption beats with stable word-index spans."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 
 
 class ScenePlanner:
-    """Create a visual beat about every two seconds, preserving spoken word order."""
+    """Create a visual beat every few spoken words and retain exact word positions."""
 
     WORDS_PER_SHOT = 4
     ACTIONS = ("walk", "think", "run", "point", "shock", "facepalm", "celebrate")
@@ -33,33 +33,31 @@ class ScenePlanner:
         if not words:
             return []
 
-        # Balance the remainder across shots; avoid a final one-word caption
-        # lingering for the same duration as a full narration beat.
         shot_count = max(1, math.ceil(len(words) / self.WORDS_PER_SHOT))
         base_size, remainder = divmod(len(words), shot_count)
-        chunks: list[list[str]] = []
-        offset = 0
-        for shot_index in range(shot_count):
-            count = base_size + (1 if shot_index < remainder else 0)
-            chunks.append(words[offset : offset + count])
-            offset += count
-
         scenes: list[dict] = []
-        for index, chunk in enumerate(chunks, start=1):
+        offset = 0
+        for index in range(shot_count):
+            count = base_size + (1 if index < remainder else 0)
+            chunk = words[offset : offset + count]
             caption = " ".join(chunk).strip()
-            punchline = index == len(chunks)
-            action = "facepalm" if punchline else self._action_for(caption, index - 1)
+            scene_number = index + 1
+            punchline = scene_number == shot_count
+            action = "facepalm" if punchline else self._action_for(caption, index)
             scenes.append(
                 {
-                    "index": index,
-                    "title": f"Shot {index:02d}",
+                    "index": scene_number,
+                    "title": f"Shot {scene_number:02d}",
                     "description": caption,
                     "caption": caption,
                     "duration_seconds": 2,
+                    "word_start": offset,
+                    "word_end": offset + count,
                     "characters": ["main_stickman"],
                     "actions": [action],
                     "camera": "reaction_zoom" if action in {"shock", "facepalm", "celebrate"} else "follow",
                     "punchline": punchline,
                 }
             )
+            offset += count
         return scenes
