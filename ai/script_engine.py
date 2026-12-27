@@ -45,6 +45,16 @@ class ScriptGenerator:
             return replacement
         return " ".join([replacement, *sentences[1:]])
 
+    def _openai_fallback_packet(self, topic: str, style: str, model: str, reason: str) -> dict:
+        fallback = self._generate_template(topic, style)
+        fallback["provider"] = f"openai:{model}:fallback"
+        fallback["status"] = "generated_fallback"
+        fallback["reason"] = reason
+        fallback["script"] = self._strengthen_opening(fallback["script"], topic)
+        fallback["beats"] = [part.strip() for part in self._sentence_split(fallback["script"])]
+        fallback["word_count"] = len(re.findall(r"\b[\w'-]+\b", fallback["script"]))
+        return fallback
+
     def _generate_openai(self, topic: str, style: str) -> dict:
         api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
         if not api_key:
@@ -130,20 +140,17 @@ class ScriptGenerator:
             title = re.sub(r"\s+", " ", str(data["title"])).strip()[:90]
             script = re.sub(r"\s+", " ", str(data["script"])).strip()
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
-            raise RuntimeError(f"OpenAI returned an invalid script response: {exc}") from exc
+            return self._openai_fallback_packet(topic, style, model, f"openai_invalid_response:{exc}")
 
         script = self._strengthen_opening(script, topic)
 
         words = re.findall(r"\b[\w'-]+\b", script)
         if not self.MIN_WORDS <= len(words) <= self.MAX_WORDS:
-            raise RuntimeError(
-                f"OpenAI script has {len(words)} words; expected {self.MIN_WORDS}–{self.MAX_WORDS}. "
-                "The workflow will not publish an out-of-spec script."
-            )
+            return self._openai_fallback_packet(topic, style, model, f"openai_word_count_out_of_bounds:{len(words)}")
         if not re.search(r"\b(real problem|the twist)\??", script, re.I):
-            raise RuntimeError("OpenAI script is missing its required explicit final payoff marker.")
+            return self._openai_fallback_packet(topic, style, model, "openai_missing_payoff")
         if not re.search(r"[?!]|\b(wait|look|imagine)\b", script[:100], re.I):
-            raise RuntimeError("OpenAI script does not establish a strong opening hook.")
+            return self._openai_fallback_packet(topic, style, model, "openai_weak_opening")
 
         return {
             "topic": topic,
