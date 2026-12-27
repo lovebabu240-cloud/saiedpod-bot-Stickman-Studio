@@ -48,18 +48,50 @@ class VideoRenderer:
                 lines.extend(wrap(paragraph, width=width) or [paragraph])
         return lines
 
-    def _draw_stickman(self, draw: ImageDraw.ImageDraw, progress: float, intensity: float = 1.0) -> None:
+    def _scene_energy(self, scene: dict, scene_index: int, scene_total: int) -> float:
+        beat = str(scene.get("beat") or "story").lower()
+        camera = str(scene.get("camera") or "quick cut").lower()
+        actions = " ".join(scene.get("actions") or []).lower()
+
+        energy = 0.75
+        if beat == "hook":
+            energy += 0.45
+        elif beat == "punchline":
+            energy += 0.55
+        elif beat == "escalation":
+            energy += 0.30
+
+        if any(token in camera for token in ("zoom", "push")):
+            energy += 0.20
+        if "reaction" in camera:
+            energy += 0.15
+        if any(token in actions for token in ("panic", "wild", "freeze", "laugh", "point", "run", "move")):
+            energy += 0.18
+
+        if scene_total > 1:
+            energy += min(0.18, abs((scene_index - 1) / max(1, scene_total - 1) - 0.5) * 0.18)
+        return min(1.6, energy)
+
+    def _draw_stickman(
+        self,
+        draw: ImageDraw.ImageDraw,
+        progress: float,
+        intensity: float = 1.0,
+        x_shift: float = 0.0,
+        y_shift: float = 0.0,
+        shake: float = 0.0,
+    ) -> None:
         width, height = self.size
         sway = math.sin(progress * math.tau)
         bob = math.sin(progress * math.tau * 2.0)
-        scale = 1.0 + 0.04 * math.sin(progress * math.tau * 0.5) * intensity
+        scale = 1.0 + 0.05 * math.sin(progress * math.tau * 0.5) * intensity
 
-        center_x = int(width * (0.68 + 0.02 * sway))
-        head_y = int(height * 0.62 + 16 * bob)
+        center_x = int(width * 0.68 + 0.02 * sway + x_shift + shake * math.sin(progress * math.tau * 3.0))
+        head_y = int(height * 0.62 + 16 * bob + y_shift + shake * math.cos(progress * math.tau * 2.0))
         head_r = int(44 * scale)
         shoulder_y = head_y + int(78 * scale)
         hip_y = head_y + int(262 * scale)
-        ground_y = int(height * 0.90)
+        ground_y = int(height * 0.90 + y_shift * 0.2)
         stroke = (245, 245, 250, 255)
 
         draw.ellipse(
@@ -91,9 +123,10 @@ class VideoRenderer:
         draw.ellipse((center_x - 8, head_y - 9, center_x - 2, head_y - 3), fill=stroke)
         draw.ellipse((center_x + 2, head_y - 9, center_x + 8, head_y - 3), fill=stroke)
 
-        # simple motion lines for a more animated feel
-        draw.line((center_x - 130, shoulder_y - 8, center_x - 170, shoulder_y - 26), fill=(120, 140, 180, 180), width=4)
-        draw.line((center_x + 118, shoulder_y - 12, center_x + 164, shoulder_y - 32), fill=(120, 140, 180, 180), width=4)
+        # motion lines to create a more animated feel
+        line_alpha = int(140 + 70 * intensity)
+        draw.line((center_x - 130, shoulder_y - 8, center_x - 170, shoulder_y - 26), fill=(120, 140, 180, line_alpha), width=4)
+        draw.line((center_x + 118, shoulder_y - 12, center_x + 164, shoulder_y - 32), fill=(120, 140, 180, line_alpha), width=4)
 
     def _current_caption_index(self, captions: list[dict], current_time: float) -> int | None:
         for index, item in enumerate(captions):
@@ -182,18 +215,24 @@ class VideoRenderer:
         current_time: float,
         captions: list[dict],
     ) -> np.ndarray:
+        scene_energy = self._scene_energy(scene, scene_index, scene_total)
+        scene_title = str(scene.get("title") or f"Scene {scene_index}")
+        camera = str(scene.get("camera") or "quick cut").lower()
+        actions = " ".join(scene.get("actions") or []).lower()
+        beat = str(scene.get("beat") or "story").lower()
+
         image = Image.new("RGBA", self.size, color=(15, 18, 28, 255))
         draw = ImageDraw.Draw(image)
         title_font = self._load_font(54)
         body_font = self._load_font(34)
         small_font = self._load_font(24)
 
-        # dynamic background blocks for a more animated look
-        draw.rounded_rectangle((44, 34, 1036, 210), radius=42, fill=(24, 28, 44, 235), outline=(255, 255, 255, 36), width=2)
+        # animated background energy and panels
+        bg_shift = int(18 * math.sin(progress * math.tau * scene_energy))
+        draw.rounded_rectangle((44 + bg_shift, 34, 1036, 210), radius=42, fill=(24, 28, 44, 235), outline=(255, 255, 255, 36), width=2)
         draw.rounded_rectangle((54, 250, 620, 1000), radius=44, fill=(22, 26, 40, 220), outline=(255, 255, 255, 28), width=2)
 
-        camera = str(scene.get("camera") or "quick cut")
-        scene_title = str(scene.get("title") or f"Scene {scene_index}")
+        title_scale = 1.0 + (0.05 if beat == "hook" else 0.0)
         draw.text((82, 70), title[:30], fill=(255, 255, 255, 255), font=title_font)
         draw.text((82, 142), f"SCENE {scene_index:02d}/{scene_total:02d} · {camera}", fill=(155, 190, 255, 255), font=small_font)
         draw.text((82, 258), scene_title[:36], fill=(255, 220, 100, 255), font=body_font)
@@ -205,17 +244,25 @@ class VideoRenderer:
 
         footer = scene.get("actions") or scene.get("characters") or []
         footer_text = ", ".join(str(item) for item in footer) if footer else "Original Stickman Studio animation"
-        draw.text((82, 940), footer_text[:34], fill=(160, 170, 190, 255), font=small_font)
+        draw.text((82, 940), footer_text[:42], fill=(160, 170, 190, 255), font=small_font)
 
-        # action area
+        # action area reacts to scene energy
         stage_top = 1030
         draw.rounded_rectangle((54, stage_top, 1026, 1600), radius=56, fill=(14, 16, 24, 255), outline=(255, 255, 255, 24), width=2)
-        glow_x = int(540 + 180 * math.sin(progress * math.tau * 0.8))
-        draw.ellipse((glow_x - 240, 1220, glow_x + 240, 1690), fill=(62, 85, 140, 60))
+        glow_shift = int(140 * math.sin(progress * math.tau * 0.8 * scene_energy))
+        glow_x = int(540 + glow_shift)
+        draw.ellipse((glow_x - 240, 1220, glow_x + 240, 1690), fill=(62, 85, 140, int(40 + 28 * scene_energy)))
 
-        self._draw_stickman(draw, progress, intensity=1.0)
+        x_shift = 18 * math.sin(progress * math.tau * scene_energy)
+        y_shift = 8 * math.cos(progress * math.tau * (1.0 + scene_energy * 0.35))
+        shake = 6.0 if any(token in actions for token in ("panic", "freeze", "explode", "wild")) else 2.2 * scene_energy
+        if any(token in camera for token in ("zoom", "push")):
+            x_shift += 10 * scene_energy
+        if "reaction" in camera or beat == "punchline":
+            shake += 2.5
 
-        # subtle motion cue lines and panel labels
+        self._draw_stickman(draw, progress, intensity=scene_energy, x_shift=x_shift, y_shift=y_shift, shake=shake)
+
         draw.text((82, 1646), "FAST CUTS · MOTION · TWIST ENDING", fill=(160, 175, 205, 255), font=small_font)
         draw.text((820, 70), f"{current_time:04.1f}s", fill=(200, 210, 230, 255), font=small_font)
 
