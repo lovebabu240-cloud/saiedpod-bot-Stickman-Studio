@@ -36,7 +36,9 @@ class QualityChecker:
             issues.append("too_few_words")
         if word_count and unique_words / word_count < 0.45:
             issues.append("too_repetitive")
-        if most_common >= 6:
+        # Theme-heavy stickman scripts can legitimately repeat a handful of words.
+        # Only flag truly excessive repetition.
+        if most_common >= 8:
             issues.append("overused_word")
 
         return {
