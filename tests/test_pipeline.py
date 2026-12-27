@@ -98,6 +98,25 @@ def test_quality_checker_accepts_reasonable_script_packet() -> None:
     assert result["passed"] is True
 
 
+def test_title_selection_prefers_clickable_variants(monkeypatch):
+    from automation.orchestrator import ProductionOrchestrator
+
+    orchestrator = ProductionOrchestrator(output_dir=Path("artifacts"))
+    title, meta = orchestrator._select_title(
+        "The stickman meets a giant button",
+        "The stickman meets a giant button and chaos starts immediately.",
+        [
+            {"title": "Hook", "description": "The stickman meets a giant button.", "duration_seconds": 4, "camera": "zoom in", "actions": ["point"]},
+            {"title": "Escalation", "description": "Chaos starts immediately.", "duration_seconds": 5, "camera": "pan", "actions": ["panic"]},
+            {"title": "Punchline", "description": "Total chaos.", "duration_seconds": 4, "camera": "reaction zoom", "actions": ["freeze"]},
+        ],
+    )
+
+    assert title
+    assert meta["best"]["title"] == title
+    assert meta["best"]["score"] >= 50
+
+
 def test_uploader_skips_without_oauth_credentials(tmp_path: Path, monkeypatch):
     for key in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"):
         monkeypatch.delenv(key, raising=False)
