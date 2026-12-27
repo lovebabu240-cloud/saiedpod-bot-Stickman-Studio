@@ -153,6 +153,7 @@ def test_render_quality_gate_requires_exact_word_alignment(tmp_path: Path):
             "audio": "voice_music_sfx_mixed",
             "word_boundary_count": 80,
             "word_level_captions": True,
+            "scene_timing_mode": "word_boundaries",
         },
         {
             "status": "generated",
@@ -175,6 +176,7 @@ def test_render_quality_gate_requires_exact_word_alignment(tmp_path: Path):
             "audio": "voice_music_sfx_mixed",
             "word_boundary_count": 0,
             "word_level_captions": False,
+            "scene_timing_mode": "even_fallback",
         },
         {
             "status": "generated_fallback",
@@ -188,3 +190,4 @@ def test_render_quality_gate_requires_exact_word_alignment(tmp_path: Path):
     assert passing["passed"] is True
     assert failing["passed"] is False
     assert "word_level_caption_alignment_missing" in failing["issues"]
+    assert "scene_changes_not_aligned_to_spoken_words" in failing["issues"]
