@@ -201,7 +201,7 @@ class VideoRenderer:
             (left_hip, left_leg[0], left_leg[1]),
             (right_hip, right_leg[0], right_leg[1]),
         ):
-            draw.line((hip, knee, ankle), fill=stroke, width=limb, joint="curve")
+            draw.line((hip, (knee_x, knee_y), ankle), fill=stroke, width=limb, joint="curve")
             draw.ellipse((knee_x - 10, knee_y - 10, knee_x + 10, knee_y + 10), fill=stroke)
             draw.line((ankle[0] - 8, ankle[1], ankle[0] + 50, ankle[1] + 3), fill=stroke, width=limb)
 
