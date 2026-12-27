@@ -17,12 +17,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 class VideoRenderer:
-    FPS = 24
+    FPS = 30
 
     def __init__(
         self,
         output_dir: str | Path = "artifacts/videos",
-        size: tuple[int, int] = (1280, 720),
+        size: tuple[int, int] = (1080, 1920),
     ) -> None:
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -39,7 +39,7 @@ class VideoRenderer:
         except OSError:
             return ImageFont.load_default()
 
-    def _wrap_text(self, text: str, width: int = 38) -> list[str]:
+    def _wrap_text(self, text: str, width: int = 30) -> list[str]:
         lines: list[str] = []
         for paragraph in text.splitlines():
             if not paragraph.strip():
@@ -48,45 +48,128 @@ class VideoRenderer:
                 lines.extend(wrap(paragraph, width=width) or [paragraph])
         return lines
 
-    def _draw_stickman(self, draw: ImageDraw.ImageDraw, progress: float) -> None:
+    def _draw_stickman(self, draw: ImageDraw.ImageDraw, progress: float, intensity: float = 1.0) -> None:
         width, height = self.size
         sway = math.sin(progress * math.tau)
-        center_x = int(width * 0.80 + 16 * math.sin(progress * math.tau))
-        head_y = height - 330
-        shoulder_y = head_y + 62
-        hip_y = height - 155
-        ground_y = height - 82
-        stroke = (245, 245, 250)
+        bob = math.sin(progress * math.tau * 2.0)
+        scale = 1.0 + 0.04 * math.sin(progress * math.tau * 0.5) * intensity
 
-        draw.line((width * 0.66, ground_y, width * 0.96, ground_y), fill=(80, 85, 105), width=4)
+        center_x = int(width * (0.68 + 0.02 * sway))
+        head_y = int(height * 0.62 + 16 * bob)
+        head_r = int(44 * scale)
+        shoulder_y = head_y + int(78 * scale)
+        hip_y = head_y + int(262 * scale)
+        ground_y = int(height * 0.90)
+        stroke = (245, 245, 250, 255)
+
         draw.ellipse(
-            (center_x - 34, head_y - 34, center_x + 34, head_y + 34),
+            (center_x - head_r, head_y - head_r, center_x + head_r, head_y + head_r),
             outline=stroke,
-            width=8,
+            width=max(6, int(8 * scale)),
         )
-        draw.line((center_x, head_y + 36, center_x, hip_y), fill=stroke, width=9)
+        draw.line((center_x, head_y + head_r, center_x, hip_y), fill=stroke, width=max(7, int(10 * scale)))
         draw.line(
-            (center_x, shoulder_y, center_x - 74, shoulder_y + 34 + int(24 * sway)),
+            (center_x, shoulder_y, center_x - int(92 * scale), shoulder_y + int(26 + 22 * sway)),
             fill=stroke,
-            width=8,
-        )
-        draw.line(
-            (center_x, shoulder_y, center_x + 74, shoulder_y + 34 - int(24 * sway)),
-            fill=stroke,
-            width=8,
+            width=max(6, int(8 * scale)),
         )
         draw.line(
-            (center_x, hip_y, center_x - 48 - int(18 * sway), ground_y),
+            (center_x, shoulder_y, center_x + int(92 * scale), shoulder_y + int(26 - 22 * sway)),
             fill=stroke,
-            width=9,
+            width=max(6, int(8 * scale)),
         )
         draw.line(
-            (center_x, hip_y, center_x + 48 + int(18 * sway), ground_y),
+            (center_x, hip_y, center_x - int(68 * scale), ground_y),
             fill=stroke,
-            width=9,
+            width=max(7, int(9 * scale)),
         )
-        draw.ellipse((center_x - 6, head_y - 5, center_x - 1, head_y), fill=stroke)
-        draw.ellipse((center_x + 1, head_y - 5, center_x + 6, head_y), fill=stroke)
+        draw.line(
+            (center_x, hip_y, center_x + int(68 * scale), ground_y),
+            fill=stroke,
+            width=max(7, int(9 * scale)),
+        )
+        draw.ellipse((center_x - 8, head_y - 9, center_x - 2, head_y - 3), fill=stroke)
+        draw.ellipse((center_x + 2, head_y - 9, center_x + 8, head_y - 3), fill=stroke)
+
+        # simple motion lines for a more animated feel
+        draw.line((center_x - 130, shoulder_y - 8, center_x - 170, shoulder_y - 26), fill=(120, 140, 180, 180), width=4)
+        draw.line((center_x + 118, shoulder_y - 12, center_x + 164, shoulder_y - 32), fill=(120, 140, 180, 180), width=4)
+
+    def _current_caption_index(self, captions: list[dict], current_time: float) -> int | None:
+        for index, item in enumerate(captions):
+            try:
+                start = float(item.get("start", 0.0))
+                end = float(item.get("end", 0.0))
+            except (TypeError, ValueError):
+                continue
+            if start <= current_time < end:
+                return index
+        if captions:
+            return len(captions) - 1
+        return None
+
+    def _draw_captions(
+        self,
+        image: Image.Image,
+        draw: ImageDraw.ImageDraw,
+        captions: list[dict],
+        current_time: float,
+    ) -> None:
+        if not captions:
+            return
+
+        width, height = self.size
+        current_index = self._current_caption_index(captions, current_time)
+        if current_index is None:
+            return
+
+        start_index = max(0, current_index - 2)
+        end_index = min(len(captions), current_index + 3)
+        window = captions[start_index:end_index]
+
+        box_left = 58
+        box_top = height - 320
+        box_right = width - 58
+        box_bottom = height - 82
+        draw.rounded_rectangle(
+            (box_left, box_top, box_right, box_bottom),
+            radius=34,
+            fill=(0, 0, 0, 150),
+            outline=(255, 255, 255, 44),
+            width=2,
+        )
+
+        label_font = self._load_font(26)
+        word_font = self._load_font(52)
+        small_font = self._load_font(24)
+        draw.text((box_left + 28, box_top + 18), "LIVE CAPTIONS", font=label_font, fill=(170, 195, 255, 255))
+
+        x = box_left + 30
+        y = box_top + 86
+        line_height = 68
+        max_x = box_right - 30
+
+        for token_index, token in enumerate(window, start=start_index):
+            word = str(token.get("word", ""))
+            if not word:
+                continue
+            fill = (255, 220, 100, 255) if token_index == current_index else (245, 245, 245, 255)
+            bbox = draw.textbbox((0, 0), word, font=word_font)
+            word_width = bbox[2] - bbox[0]
+            if x + word_width > max_x:
+                x = box_left + 30
+                y += line_height
+            if token_index == current_index:
+                draw.rounded_rectangle(
+                    (x - 10, y - 6, x + word_width + 12, y + 58),
+                    radius=16,
+                    fill=(255, 220, 100, 70),
+                )
+            draw.text((x, y), word, font=word_font, fill=fill)
+            x += word_width + 26
+
+        current_word = str(captions[current_index].get("word", ""))
+        draw.text((box_left + 30, box_bottom - 42), current_word[:42], font=small_font, fill=(200, 210, 230, 255))
 
     def _scene_to_frame(
         self,
@@ -96,32 +179,48 @@ class VideoRenderer:
         scene_index: int,
         scene_total: int,
         progress: float,
+        current_time: float,
+        captions: list[dict],
     ) -> np.ndarray:
-        image = Image.new("RGB", self.size, color=(18, 20, 30))
+        image = Image.new("RGBA", self.size, color=(15, 18, 28, 255))
         draw = ImageDraw.Draw(image)
-        title_font = self._load_font(43)
-        body_font = self._load_font(30)
-        small_font = self._load_font(22)
+        title_font = self._load_font(54)
+        body_font = self._load_font(34)
+        small_font = self._load_font(24)
 
-        draw.text((58, 48), title[:52], fill=(255, 255, 255), font=title_font)
-        draw.text(
-            (60, 112),
-            f"SCENE {scene_index:02d} / {scene_total:02d}",
-            fill=(150, 190, 245),
-            font=small_font,
-        )
+        # dynamic background blocks for a more animated look
+        draw.rounded_rectangle((44, 34, 1036, 210), radius=42, fill=(24, 28, 44, 235), outline=(255, 255, 255, 36), width=2)
+        draw.rounded_rectangle((54, 250, 620, 1000), radius=44, fill=(22, 26, 40, 220), outline=(255, 255, 255, 28), width=2)
 
-        y = 180
-        for line in self._wrap_text(description, width=36)[:9]:
-            draw.text((60, y), line, fill=(230, 232, 240), font=body_font)
-            y += 45
+        camera = str(scene.get("camera") or "quick cut")
+        scene_title = str(scene.get("title") or f"Scene {scene_index}")
+        draw.text((82, 70), title[:30], fill=(255, 255, 255, 255), font=title_font)
+        draw.text((82, 142), f"SCENE {scene_index:02d}/{scene_total:02d} · {camera}", fill=(155, 190, 255, 255), font=small_font)
+        draw.text((82, 258), scene_title[:36], fill=(255, 220, 100, 255), font=body_font)
 
-        actions = scene.get("actions") or scene.get("characters") or []
-        footer = ", ".join(str(item) for item in actions) if actions else "Original Stickman Studio animation"
-        draw.text((60, self.size[1] - 64), footer[:76], fill=(160, 170, 190), font=small_font)
+        y = 326
+        for line in self._wrap_text(description, width=24)[:10]:
+            draw.text((82, y), line, fill=(234, 236, 245, 255), font=body_font)
+            y += 52
 
-        self._draw_stickman(draw, progress)
-        return np.asarray(image)
+        footer = scene.get("actions") or scene.get("characters") or []
+        footer_text = ", ".join(str(item) for item in footer) if footer else "Original Stickman Studio animation"
+        draw.text((82, 940), footer_text[:34], fill=(160, 170, 190, 255), font=small_font)
+
+        # action area
+        stage_top = 1030
+        draw.rounded_rectangle((54, stage_top, 1026, 1600), radius=56, fill=(14, 16, 24, 255), outline=(255, 255, 255, 24), width=2)
+        glow_x = int(540 + 180 * math.sin(progress * math.tau * 0.8))
+        draw.ellipse((glow_x - 240, 1220, glow_x + 240, 1690), fill=(62, 85, 140, 60))
+
+        self._draw_stickman(draw, progress, intensity=1.0)
+
+        # subtle motion cue lines and panel labels
+        draw.text((82, 1646), "FAST CUTS · MOTION · TWIST ENDING", fill=(160, 175, 205, 255), font=small_font)
+        draw.text((820, 70), f"{current_time:04.1f}s", fill=(200, 210, 230, 255), font=small_font)
+
+        self._draw_captions(image, draw, captions, current_time)
+        return np.asarray(image.convert("RGB"))
 
     def render(
         self,
@@ -130,11 +229,13 @@ class VideoRenderer:
         scenes: Iterable[dict],
         output_name: str | None = None,
         audio_path: str | Path | None = None,
+        captions: Iterable[dict] | None = None,
     ) -> dict:
         scene_list = list(scenes)
         if not scene_list:
             scene_list = [{"description": description or title, "duration_seconds": 4, "actions": []}]
 
+        caption_list = list(captions or [])
         video_name = output_name or self.make_output_name(title)
         video_path = self.output_dir / f"{video_name}.mp4"
         audio_file = Path(audio_path) if audio_path else None
@@ -146,21 +247,23 @@ class VideoRenderer:
             str(silent_path),
             fps=self.FPS,
             codec="libx264",
-            quality=8,
-            macro_block_size=16,
-            ffmpeg_params=["-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+            quality=9,
+            macro_block_size=2,
+            ffmpeg_params=["-pix_fmt", "yuv420p", "-movflags", "+faststart", "-preset", "medium"],
         )
         try:
+            elapsed = 0.0
             for index, scene in enumerate(scene_list, start=1):
                 scene_description = scene.get("description") or description or title
                 try:
-                    duration = int(scene.get("duration_seconds") or 4)
+                    duration = float(scene.get("duration_seconds") or 4)
                 except (TypeError, ValueError):
-                    duration = 4
-                duration = max(1, min(duration, 8))
-                frame_total = duration * self.FPS
+                    duration = 4.0
+                duration = max(2.0, min(duration, 8.0))
+                frame_total = max(1, int(round(duration * self.FPS)))
                 for frame_index in range(frame_total):
-                    progress = frame_index / max(1, frame_total)
+                    progress = frame_index / max(1, frame_total - 1)
+                    current_time = elapsed + (frame_index / self.FPS)
                     frame = self._scene_to_frame(
                         title,
                         scene_description,
@@ -168,9 +271,12 @@ class VideoRenderer:
                         index,
                         len(scene_list),
                         progress,
+                        current_time,
+                        caption_list,
                     )
                     writer.append_data(frame)
                 total_frames += frame_total
+                elapsed += frame_total / self.FPS
         finally:
             writer.close()
 
@@ -193,7 +299,7 @@ class VideoRenderer:
                 "-c:a",
                 "aac",
                 "-b:a",
-                "128k",
+                "192k",
                 "-af",
                 "apad",
                 "-shortest",
