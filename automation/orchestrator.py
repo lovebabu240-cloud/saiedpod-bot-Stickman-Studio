@@ -47,16 +47,10 @@ class ProductionOrchestrator:
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
-    def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
-        topic = (topic or os.getenv("STICKMAN_TOPIC") or "a student making a terrible homework excuse").strip()
-        if not topic:
-            raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
-
+    def _run_once(self, topic: str, dry_run: bool) -> dict[str, Any]:
         if not dry_run:
             self.uploader.validate_credentials()
 
-        # Production sets AI_PROVIDER=openai. The generator fails closed when the key is absent;
-        # it never silently substitutes its generic local template in a scheduled upload.
         script_packet = self.script_generator.generate_script(topic)
         script_text = (script_packet.get("script") or "").strip()
         if not script_text:
@@ -81,9 +75,12 @@ class ProductionOrchestrator:
             speed_wpm=int(os.getenv("VOICE_SPEED_WPM", "155")),
         )
         voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
-        voice_packet = self.voice_generator.generate(
-            script_text, voice_profile, output_path=voice_path
-        )
+        voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
+
+        if voice_packet.get("status") != "generated" or voice_packet.get("provider") != "edge_tts_neural":
+            raise RuntimeError(
+                f"Narration generation failed or fell back to a non-neural voice: {voice_packet.get('reason', 'unknown')}"
+            )
 
         title = str(script_packet.get("title") or self._build_title(topic))[:100]
         description = self._build_description(topic, script_text, len(scenes))
@@ -142,3 +139,23 @@ class ProductionOrchestrator:
             "quality": quality,
             "validation": validation,
         }
+
+    def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
+        topic = (topic or os.getenv("STICKMAN_TOPIC") or "a student making a terrible homework excuse").strip()
+        if not topic:
+            raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
+
+        attempts: list[dict[str, Any]] = []
+        last_error: Exception | None = None
+        for attempt in range(1, 4):
+            try:
+                result = self._run_once(topic, dry_run=dry_run)
+                result["attempts"] = attempts + [{"attempt": attempt, "status": "passed"}]
+                return result
+            except Exception as exc:  # pragma: no cover - external services can fail intermittently
+                last_error = exc
+                attempts.append({"attempt": attempt, "error": str(exc)})
+
+        raise RuntimeError(
+            f"Pipeline failed after 3 attempts. Last error: {last_error}. Attempts: {attempts}"
+        )
