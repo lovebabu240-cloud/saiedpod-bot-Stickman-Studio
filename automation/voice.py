@@ -7,6 +7,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import imageio_ffmpeg
+
 
 @dataclass
 class VoiceProfile:
@@ -17,6 +19,38 @@ class VoiceProfile:
 
 class VoiceGenerator:
     """Create WAV narration without requiring a paid TTS API."""
+
+    def _normalize_audio(self, path: Path) -> bool:
+        ffmpeg = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
+        if not ffmpeg:
+            return False
+
+        normalized = path.with_suffix(".normalized.wav")
+        command = [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(path),
+            "-af",
+            "highpass=f=80,lowpass=f=12000,loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-ar",
+            "48000",
+            "-ac",
+            "1",
+            str(normalized),
+        ]
+        try:
+            subprocess.run(command, check=True, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if normalized.exists():
+                normalized.unlink(missing_ok=True)
+            return False
+
+        if normalized.is_file() and normalized.stat().st_size > 0:
+            path.unlink(missing_ok=True)
+            normalized.replace(path)
+            return True
+        return False
 
     def generate(
         self,
@@ -62,5 +96,6 @@ class VoiceGenerator:
             result["reason"] = "speech_file_not_created"
             return result
 
-        result.update({"status": "generated", "audio_path": str(path)})
+        normalized = self._normalize_audio(path)
+        result.update({"status": "generated", "audio_path": str(path), "normalized": normalized})
         return result
