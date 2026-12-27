@@ -14,13 +14,22 @@ class QualityChecker:
         self.min_length = min_length
         self.max_length = max_length
 
-    def _word_stats(self, text: str) -> tuple[int, int, int]:
+    def _word_stats(self, text: str) -> tuple[int, int, int, int]:
         words = re.findall(r"\b\w+\b", (text or "").lower())
         if not words:
-            return 0, 0, 0
+            return 0, 0, 0, 0
+
+        stop_words = {
+            "a", "an", "and", "the", "to", "of", "in", "on", "for", "with", "at", "by",
+            "is", "it", "he", "she", "they", "we", "you", "this", "that", "these", "those",
+            "then", "but", "so", "as", "from", "into", "out", "up", "down", "his", "her",
+            "their", "our", "your", "its", "be", "was", "were", "are", "am", "been",
+        }
+        content_words = [word for word in words if word not in stop_words]
         unique = len(set(words))
-        most_common = Counter(words).most_common(1)[0][1]
-        return len(words), unique, most_common
+        content_unique = len(set(content_words)) if content_words else 0
+        most_common = Counter(content_words or words).most_common(1)[0][1]
+        return len(words), unique, content_unique, most_common
 
     def check_text(self, text: str) -> dict[str, Any]:
         text = (text or "").strip()
@@ -31,14 +40,14 @@ class QualityChecker:
         if len(text) > self.max_length:
             issues.append("content_too_long")
 
-        word_count, unique_words, most_common = self._word_stats(text)
+        word_count, unique_words, content_unique, most_common = self._word_stats(text)
         if word_count < 35:
             issues.append("too_few_words")
         if word_count and unique_words / word_count < 0.45:
             issues.append("too_repetitive")
-        # Theme-heavy stickman scripts can legitimately repeat a handful of words.
-        # Only flag truly excessive repetition.
-        if most_common >= 8:
+        # Theme-heavy stickman scripts can legitimately repeat filler words.
+        # Only flag truly excessive repetition of content words.
+        if content_unique and most_common >= 10:
             issues.append("overused_word")
 
         return {
