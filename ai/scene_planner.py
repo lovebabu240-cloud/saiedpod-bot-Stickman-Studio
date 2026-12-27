@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 
 
@@ -33,12 +32,17 @@ class ScenePlanner:
         if not words:
             return []
 
-        shot_count = max(1, math.ceil(len(words) / self.WORDS_PER_SHOT))
-        base_size, remainder = divmod(len(words), shot_count)
         scenes: list[dict] = []
         offset = 0
+        total_words = len(words)
+        full_shot_count, remainder = divmod(total_words, self.WORDS_PER_SHOT)
+        shot_count = full_shot_count + (1 if remainder else 0)
+
         for index in range(shot_count):
-            count = base_size + (1 if index < remainder else 0)
+            if index < full_shot_count:
+                count = self.WORDS_PER_SHOT
+            else:
+                count = remainder or self.WORDS_PER_SHOT
             chunk = words[offset : offset + count]
             caption = " ".join(chunk).strip()
             scene_number = index + 1
