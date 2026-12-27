@@ -216,10 +216,18 @@ class VideoRenderer:
         else:
             draw.arc((center_x - 34, head_y + 8, center_x + 34, head_y + 58), 10, 170, fill=outline, width=7)
 
-    def _draw_caption(self, draw: ImageDraw.ImageDraw, caption: str) -> None:
+    def _draw_caption(
+        self,
+        draw: ImageDraw.ImageDraw,
+        caption: str,
+        word_start: int = 0,
+        word_timestamps: list[dict] | None = None,
+        elapsed_seconds: float = 0.0,
+    ) -> None:
         width, height = self.size
         font = self._load_font(53, bold=True)
-        lines = wrap(caption.strip(), width=29)[:2] or [""]
+        words = caption.strip().split()
+        lines: list[list[str]] = [words[index : index + 4] for index in range(0, len(words), 4)] or [[]]
         panel_top = 1580
         draw.rounded_rectangle(
             (55, panel_top, width - 55, height - 95),
@@ -230,16 +238,38 @@ class VideoRenderer:
         )
         line_height = 72
         start_y = panel_top + (height - 95 - panel_top - len(lines) * line_height) // 2
-        for row, line in enumerate(lines):
-            words = line.split()
-            widths = [draw.textbbox((0, 0), word + " ", font=font)[2] for word in words]
+        local_word_index = 0
+        for row, line_words in enumerate(lines):
+            widths = [draw.textbbox((0, 0), word + " ", font=font)[2] for word in line_words]
             cursor_x = (width - sum(widths)) / 2
             y = start_y + row * line_height
-            for word, word_width in zip(words, widths):
+            for word, word_width in zip(line_words, widths):
+                absolute_word_index = word_start + local_word_index
+                timing = (
+                    word_timestamps[absolute_word_index]
+                    if word_timestamps and absolute_word_index < len(word_timestamps)
+                    else None
+                )
+                is_active = bool(
+                    timing
+                    and float(timing.get("start", 0)) <= elapsed_seconds < float(timing.get("end", 0))
+                )
                 key = re.sub(r"[^a-z]", "", word.lower())
-                color = (255, 205, 86) if key in self.HIGHLIGHT_WORDS else (250, 250, 255)
-                draw.text((int(cursor_x), y), word + " ", fill=color, font=font, stroke_width=1, stroke_fill=(8, 12, 25))
+                color = (
+                    (255, 205, 86)
+                    if is_active or (not word_timestamps and key in self.HIGHLIGHT_WORDS)
+                    else (250, 250, 255)
+                )
+                draw.text(
+                    (int(cursor_x), y),
+                    word + " ",
+                    fill=color,
+                    font=font,
+                    stroke_width=1,
+                    stroke_fill=(8, 12, 25),
+                )
                 cursor_x += word_width
+                local_word_index += 1
 
     def _scene_to_frame(
         self,
@@ -248,6 +278,8 @@ class VideoRenderer:
         scene_index: int,
         scene_total: int,
         progress: float,
+        word_timestamps: list[dict] | None = None,
+        elapsed_seconds: float = 0.0,
     ) -> np.ndarray:
         image = background.copy()
         draw = ImageDraw.Draw(image)
@@ -286,7 +318,7 @@ class VideoRenderer:
             )
 
         draw = ImageDraw.Draw(image)
-        self._draw_caption(draw, caption)
+        self._draw_caption(\n            draw, caption, int(scene.get("word_start") or 0), word_timestamps, elapsed_seconds\n        )
         return np.asarray(image)
 
     @staticmethod
@@ -378,6 +410,7 @@ class VideoRenderer:
         scenes: Iterable[dict],
         output_name: str | None = None,
         audio_path: str | Path | None = None,
+        word_timestamps: list[dict] | None = None,
     ) -> dict:
         scene_list = list(scenes)
         if not scene_list:
@@ -427,8 +460,15 @@ class VideoRenderer:
                 frame_count = max(1, frame_end - frame_start)
                 for frame_index in range(frame_count):
                     progress = frame_index / max(1, frame_count - 1)
+                    elapsed_seconds = (frame_start + frame_index) / self.FPS
                     frame = self._scene_to_frame(
-                        base_background, scene, index, scene_total, progress
+                        base_background,
+                        scene,
+                        index,
+                        scene_total,
+                        progress,
+                        word_timestamps,
+                        elapsed_seconds,
                     )
                     writer.append_data(frame)
 
@@ -505,6 +545,8 @@ class VideoRenderer:
             "height": self.size[1],
             "duration_seconds": round(total_duration, 2),
             "scene_count": len(scene_list),
+            "word_boundary_count": len(word_timestamps or []),
+            "word_level_captions": bool(word_timestamps),
             "static_ratio": round(static_ratio, 4),
             "mean_motion": round(mean_motion, 3),
             "voice_present": voice_present,
