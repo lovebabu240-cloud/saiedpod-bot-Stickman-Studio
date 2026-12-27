@@ -23,7 +23,7 @@ def test_scene_planner_creates_caption_sized_fast_shots():
     scenes = ScenePlanner().plan(script)
 
     assert len(scenes) >= 12
-    assert all(4 <= len(scene["caption"].split()) <= 5 for scene in scenes)
+    assert all(3 <= len(scene["caption"].split()) <= 4 for scene in scenes)
     assert all(scene["duration_seconds"] == 2 for scene in scenes)
     assert scenes[-1]["punchline"] is True
     assert scenes[-1]["actions"] == ["facepalm"]
