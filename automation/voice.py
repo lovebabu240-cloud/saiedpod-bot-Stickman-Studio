@@ -41,7 +41,7 @@ class VoiceGenerator:
             communicate = edge_tts.Communicate(
                 text,
                 voice_name,
-                rate="-4%",
+                rate="-14%",
                 boundary="WordBoundary",
             )
             with mp3_path.open("wb") as audio_file:
