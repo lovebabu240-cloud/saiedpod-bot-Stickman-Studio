@@ -75,6 +75,8 @@ class QualityChecker:
             issues.append("render_word_boundary_count_mismatch")
         if not render.get("word_level_captions"):
             issues.append("word_level_caption_rendering_missing")
+        if render.get("scene_timing_mode") != "word_boundaries":
+            issues.append("scene_changes_not_aligned_to_spoken_words")
 
         return {
             "passed": not issues,
