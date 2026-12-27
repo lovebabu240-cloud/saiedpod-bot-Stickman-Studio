@@ -3,6 +3,7 @@ imageio>=2.34.0
 imageio-ffmpeg>=0.5.1
 numpy>=1.26.0
 Pillow>=10.3.0
+edge-tts>=7.0.0
 google-api-python-client>=2.147.0
 google-auth>=2.34.0
 google-auth-httplib2>=0.2.0
