@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,33 @@ class ProductionOrchestrator:
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
+    def _build_caption_timeline(self, script: str, scenes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        words = re.findall(r"\S+", script.strip())
+        if not words:
+            return []
+
+        total_duration = 0.0
+        for scene in scenes:
+            try:
+                total_duration += float(scene.get("duration_seconds") or 0)
+            except (TypeError, ValueError):
+                continue
+        if total_duration <= 0:
+            total_duration = max(8.0, len(words) / 2.5)
+
+        per_word = total_duration / len(words)
+        timeline: list[dict[str, Any]] = []
+        current = 0.0
+        for word in words:
+            next_time = current + per_word
+            timeline.append({
+                "word": word,
+                "start": round(current, 3),
+                "end": round(next_time, 3),
+            })
+            current = next_time
+        return timeline
+
     def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
         topic = (topic or os.getenv("STICKMAN_TOPIC") or "daily stickman studio update").strip()
         if not topic:
@@ -70,15 +98,17 @@ class ProductionOrchestrator:
         if not quality["passed"]:
             raise ValueError(f"Quality check failed: {quality['issues']}")
 
-        scenes = self.scene_planner.plan(script_text)
+        scenes = script_packet.get("scenes") or self.scene_planner.plan(script_text)
         if not scenes:
             scenes = [
                 {
                     "index": 1,
+                    "title": "Hook",
                     "description": script_text,
                     "duration_seconds": 5,
                     "characters": ["stickman"],
                     "actions": ["present the topic"],
+                    "camera": "zoom in",
                 }
             ]
 
@@ -87,15 +117,17 @@ class ProductionOrchestrator:
         voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
         voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
 
-        title = self._build_title(topic)
+        title = (script_packet.get("title") or self._build_title(topic)).strip()[:100]
         description = self._build_description(topic, script_text, len(scenes))
         tags = self._build_tags(topic)
+        caption_timeline = self._build_caption_timeline(script_text, scenes)
         render_result = self.renderer.render(
             title=title,
             description=description,
             scenes=scenes,
             output_name=artifact_name,
             audio_path=voice_packet.get("audio_path"),
+            captions=caption_timeline,
         )
 
         privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
@@ -125,6 +157,7 @@ class ProductionOrchestrator:
             "tags": tags,
             "script": script_text,
             "scenes": scenes,
+            "captions": caption_timeline,
             "voice": voice_packet,
             "render": render_result,
             "upload": upload_result,
