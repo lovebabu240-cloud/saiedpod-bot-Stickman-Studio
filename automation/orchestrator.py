@@ -48,6 +48,61 @@ class ProductionOrchestrator:
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
+    def _title_candidates(self, topic: str, script: str, scenes: list[dict[str, Any]]) -> list[str]:
+        topic = topic.strip()
+        first_scene = str((scenes[0] or {}).get("title") or "Hook") if scenes else "Hook"
+        punch_scene = str((scenes[-1] or {}).get("title") or "Punchline") if scenes else "Punchline"
+        lead_word = re.findall(r"\b\w+\b", script or topic)
+        lead = lead_word[0].title() if lead_word else "Stickman"
+
+        candidates = [
+            f"{lead} Goes Wrong Fast",
+            f"{topic[:42].strip() or 'Stickman Chaos'} - {first_scene}",
+            f"{lead}: One Button, Total Chaos",
+            f"{topic[:48].strip() or 'Stickman Studio'} | {punch_scene}",
+            f"{lead} vs. The Worst Idea Ever",
+        ]
+        return [candidate.strip()[:100] for candidate in candidates if candidate.strip()]
+
+    def _score_title(self, title: str, topic: str, script: str) -> int:
+        score = 50
+        lowered = title.lower()
+        topic_terms = [term.lower() for term in re.findall(r"\b\w+\b", topic)[:6]]
+        script_terms = [term.lower() for term in re.findall(r"\b\w+\b", script)[:12]]
+
+        if 35 <= len(title) <= 65:
+            score += 20
+        elif len(title) < 25:
+            score -= 10
+        elif len(title) > 80:
+            score -= 12
+
+        if any(term in lowered for term in topic_terms):
+            score += 15
+        if any(term in lowered for term in script_terms[:5]):
+            score += 8
+        if any(marker in lowered for marker in ("wrong", "chaos", "fails", "fail", "worst", "unexpected")):
+            score += 10
+        if any(marker in lowered for marker in ("how", "guide", "tutorial", "step")):
+            score -= 8
+
+        if title.count(":") or title.count("-") or title.count("|"):
+            score += 4
+        if title.endswith("!"):
+            score += 2
+
+        return max(0, min(score, 100))
+
+    def _select_title(self, topic: str, script: str, scenes: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+        candidates = self._title_candidates(topic, script, scenes)
+        scored = [
+            {"title": candidate, "score": self._score_title(candidate, topic, script)}
+            for candidate in candidates
+        ]
+        scored.sort(key=lambda item: (item["score"], len(item["title"])), reverse=True)
+        best = scored[0] if scored else {"title": self._build_title(topic), "score": 0}
+        return best["title"][:100], {"best": best, "candidates": scored}
+
     def _estimate_word_duration(self, words: list[str], scene_duration: float) -> list[float]:
         if not words:
             return []
@@ -174,6 +229,8 @@ class ProductionOrchestrator:
         if not scene_quality["passed"]:
             raise ValueError(f"Scene quality failed: {scene_quality['issues']}")
 
+        title, title_meta = self._select_title(topic, script_text, scenes)
+
         return {
             "script_packet": script_packet,
             "script_text": script_text,
@@ -182,6 +239,8 @@ class ProductionOrchestrator:
             "quality": quality,
             "scenes": scenes,
             "scene_quality": scene_quality,
+            "title": title,
+            "title_meta": title_meta,
         }
 
     def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
@@ -213,6 +272,8 @@ class ProductionOrchestrator:
         quality = script_bundle["quality"]
         scenes = script_bundle["scenes"]
         scene_quality = script_bundle["scene_quality"]
+        title = script_bundle["title"]
+        title_meta = script_bundle["title_meta"]
 
         artifact_name = self.renderer.make_output_name(topic)
         voice_profile = VoiceProfile(name=os.getenv("VOICE_NAME", "stickman-neutral"))
@@ -222,7 +283,6 @@ class ProductionOrchestrator:
         if voice_packet.get("status") != "generated":
             raise ValueError(f"Voice generation failed: {voice_packet.get('reason', 'unknown_error')}")
 
-        title = (script_packet.get("title") or self._build_title(topic)).strip()[:100]
         description = self._build_description(topic, script_text, len(scenes))
         tags = self._build_tags(topic)
         caption_timeline = self._build_caption_timeline(script_text, scenes)
@@ -265,6 +325,7 @@ class ProductionOrchestrator:
             "status": pipeline_status,
             "topic": topic,
             "title": title,
+            "title_meta": title_meta,
             "description": description,
             "tags": tags,
             "script": script_text,
