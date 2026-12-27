@@ -16,8 +16,7 @@ class ScriptGenerator:
     MAX_WORDS = 100
 
     def generate_script(self, topic: str, style: str = "shorts") -> dict:
-        cleaned_topic = re.sub(r"\\s+", " ", (topic or "a student making a homework excuse")).strip()
-        # Keep the topic concise so it cannot overwhelm the story or captions.
+        cleaned_topic = re.sub(r"\s+", " ", (topic or "a student making a homework excuse")).strip()
         topic_phrase = " ".join(cleaned_topic.split()[:7]) or "a homework excuse"
 
         beats = [
@@ -29,7 +28,7 @@ class ScriptGenerator:
             "He tried it once. Instant success. The real problem? He never read the instructions.",
         ]
         script = " ".join(beats)
-        word_count = len(re.findall(r"\\b[\\w'-]+\\b", script))
+        word_count = len(re.findall(r"\b[\w'-]+\b", script))
 
         return {
             "topic": cleaned_topic,
