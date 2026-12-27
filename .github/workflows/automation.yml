@@ -33,15 +33,19 @@ jobs:
     timeout-minutes: 30
     env:
       STICKMAN_TOPIC: ${{ github.event.inputs.topic || secrets.STICKMAN_TOPIC || 'a student making a terrible homework excuse' }}
+      AI_PROVIDER: openai
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL: gpt-6-luna
       YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
       YOUTUBE_PRIVACY_STATUS: ${{ github.event.inputs.privacy_status || secrets.YOUTUBE_PRIVACY_STATUS || 'private' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verify required YouTube secrets
+      - name: Verify required AI and YouTube secrets
         shell: bash
         run: |
+          test -n "$OPENAI_API_KEY" || { echo "::error::Missing repository secret OPENAI_API_KEY (required for original AI-written scripts)"; exit 1; }
           test -n "$YOUTUBE_CLIENT_ID" || { echo "::error::Missing repository secret YOUTUBE_CLIENT_ID"; exit 1; }
           test -n "$YOUTUBE_CLIENT_SECRET" || { echo "::error::Missing repository secret YOUTUBE_CLIENT_SECRET"; exit 1; }
           test -n "$YOUTUBE_REFRESH_TOKEN" || { echo "::error::Missing repository secret YOUTUBE_REFRESH_TOKEN"; exit 1; }
