@@ -1,4 +1,4 @@
-"""Production orchestration for Stickman Studio."""
+"""Production orchestration for AI-written, word-synchronized Stickman Shorts."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from automation.youtube_uploader import YouTubeUploader
 
 
 class ProductionOrchestrator:
-    """End-to-end content pipeline with a mandatory render-quality gate."""
+    """End-to-end content pipeline with mandatory script and render quality gates."""
 
     def __init__(self, output_dir: str | Path = "artifacts") -> None:
         self.output_dir = Path(output_dir)
@@ -52,10 +52,11 @@ class ProductionOrchestrator:
         if not topic:
             raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
 
-        # Validate OAuth before rendering so a bad client ID does not waste a full render.
         if not dry_run:
             self.uploader.validate_credentials()
 
+        # Production sets AI_PROVIDER=openai. The generator fails closed when the key is absent;
+        # it never silently substitutes its generic local template in a scheduled upload.
         script_packet = self.script_generator.generate_script(topic)
         script_text = (script_packet.get("script") or "").strip()
         if not script_text:
@@ -84,7 +85,7 @@ class ProductionOrchestrator:
             script_text, voice_profile, output_path=voice_path
         )
 
-        title = self._build_title(topic)
+        title = str(script_packet.get("title") or self._build_title(topic))[:100]
         description = self._build_description(topic, script_text, len(scenes))
         tags = self._build_tags(topic)
         render_result = self.renderer.render(
@@ -93,6 +94,7 @@ class ProductionOrchestrator:
             scenes=scenes,
             output_name=artifact_name,
             audio_path=voice_packet.get("audio_path"),
+            word_timestamps=voice_packet.get("word_timestamps") or [],
         )
 
         render_quality = self.quality_checker.check_render(render_result, voice_packet)
@@ -130,7 +132,10 @@ class ProductionOrchestrator:
             "script": script_text,
             "script_provider": script_packet.get("provider", "unknown"),
             "scenes": scenes,
-            "voice": voice_packet,
+            "voice": {
+                **{key: value for key, value in voice_packet.items() if key != "word_timestamps"},
+                "word_timestamps": voice_packet.get("word_timestamps", []),
+            },
             "render": render_result,
             "render_quality": render_quality,
             "upload": upload_result,
