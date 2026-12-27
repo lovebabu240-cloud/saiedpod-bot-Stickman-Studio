@@ -80,12 +80,14 @@ class ProductionOrchestrator:
         if not topic:
             raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
 
-        # Validate OAuth before rendering so a bad client ID does not waste
-        # a full render. Dry runs deliberately do not contact Google.
         if not dry_run:
             self.uploader.validate_credentials()
 
         script_packet = self.script_generator.generate_script(topic)
+        packet_quality = self.quality_checker.check_script_packet(script_packet)
+        if not packet_quality["passed"]:
+            raise ValueError(f"Script packet failed quality checks: {packet_quality['issues']}")
+
         script_text = (script_packet.get("script") or "").strip()
         if not script_text:
             raise ValueError("Script generation returned empty content.")
@@ -129,6 +131,11 @@ class ProductionOrchestrator:
             audio_path=voice_packet.get("audio_path"),
             captions=caption_timeline,
         )
+        render_result["width"] = 1080
+        render_result["height"] = 1920
+        render_quality = self.quality_checker.check_render(render_result)
+        if not render_quality["passed"]:
+            raise ValueError(f"Render quality failed: {render_quality['issues']}")
 
         privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
         if dry_run:
@@ -162,5 +169,7 @@ class ProductionOrchestrator:
             "render": render_result,
             "upload": upload_result,
             "quality": quality,
+            "packet_quality": packet_quality,
+            "render_quality": render_quality,
             "validation": validation,
         }
