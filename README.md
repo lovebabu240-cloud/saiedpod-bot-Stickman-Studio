@@ -45,7 +45,7 @@ A dry run renders and validates the MP4 but never uploads. The scheduled workflo
 
 ## Schedule and manual runs
 
-The production workflow runs daily at **3:00 PM IST** (09:30 UTC). GitHub Actions may start scheduled jobs a little later during periods of high platform load.
+The production workflow runs daily at **5:00 PM IST** (11:30 UTC). GitHub Actions may start scheduled jobs a little later during periods of high platform load.
 
 To run it manually, open **Actions → Stickman Studio Automation → Run workflow**. You can supply a topic and choose private, unlisted, or public visibility.
 
