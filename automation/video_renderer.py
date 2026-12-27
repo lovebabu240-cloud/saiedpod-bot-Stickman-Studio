@@ -318,7 +318,9 @@ class VideoRenderer:
             )
 
         draw = ImageDraw.Draw(image)
-        self._draw_caption(\n            draw, caption, int(scene.get("word_start") or 0), word_timestamps, elapsed_seconds\n        )
+        self._draw_caption(
+            draw, caption, int(scene.get("word_start") or 0), word_timestamps, elapsed_seconds
+        )
         return np.asarray(image)
 
     @staticmethod
