@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 
@@ -32,14 +33,22 @@ class ScenePlanner:
         if not words:
             return []
 
-        chunks = [
-            words[start : start + self.WORDS_PER_SHOT]
-            for start in range(0, len(words), self.WORDS_PER_SHOT)
-        ]
+        # Balance the remainder across shots; avoid a final one-word caption
+        # lingering for the same duration as a full narration beat.
+        shot_count = max(1, math.ceil(len(words) / self.WORDS_PER_SHOT))
+        base_size, remainder = divmod(len(words), shot_count)
+        chunks: list[list[str]] = []
+        offset = 0
+        for shot_index in range(shot_count):
+            count = base_size + (1 if shot_index < remainder else 0)
+            chunks.append(words[offset : offset + count])
+            offset += count
+
         scenes: list[dict] = []
         for index, chunk in enumerate(chunks, start=1):
             caption = " ".join(chunk).strip()
-            action = self._action_for(caption, index - 1)
+            punchline = index == len(chunks)
+            action = "facepalm" if punchline else self._action_for(caption, index - 1)
             scenes.append(
                 {
                     "index": index,
@@ -50,7 +59,7 @@ class ScenePlanner:
                     "characters": ["main_stickman"],
                     "actions": [action],
                     "camera": "reaction_zoom" if action in {"shock", "facepalm", "celebrate"} else "follow",
-                    "punchline": index == len(chunks),
+                    "punchline": punchline,
                 }
             )
         return scenes
