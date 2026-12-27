@@ -17,7 +17,7 @@ from automation.youtube_uploader import YouTubeUploader
 
 
 class ProductionOrchestrator:
-    """End-to-end content pipeline: script, validation, narration, render, and upload."""
+    """End-to-end content pipeline with a mandatory render-quality gate."""
 
     def __init__(self, output_dir: str | Path = "artifacts") -> None:
         self.output_dir = Path(output_dir)
@@ -35,25 +35,24 @@ class ProductionOrchestrator:
     def _build_description(self, topic: str, script: str, scene_count: int) -> str:
         timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         return (
-            f"Automated Stickman Studio video about {topic}.\n\n"
+            f"Animated Stickman Studio Short about {topic}.\n\n"
             f"Scenes: {scene_count}\n"
             f"Generated: {timestamp}\n\n"
-            f"Script:\n{script[:1500]}\n\n"
+            f"Story:\n{script[:1500]}\n\n"
             "#StickmanStudio #Animation #Shorts"
         )
 
     def _build_tags(self, topic: str) -> list[str]:
-        base_tags = ["stickman studio", "animation", "youtube shorts"]
+        base_tags = ["stickman studio", "animation", "youtube shorts", "stickman comedy"]
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
     def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
-        topic = (topic or os.getenv("STICKMAN_TOPIC") or "daily stickman studio update").strip()
+        topic = (topic or os.getenv("STICKMAN_TOPIC") or "a student making a terrible homework excuse").strip()
         if not topic:
             raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
 
-        # Validate OAuth before rendering so a bad client ID does not waste
-        # a full render. Dry runs deliberately do not contact Google.
+        # Validate OAuth before rendering so a bad client ID does not waste a full render.
         if not dry_run:
             self.uploader.validate_credentials()
 
@@ -68,24 +67,22 @@ class ProductionOrchestrator:
 
         quality = self.quality_checker.check_text(script_text)
         if not quality["passed"]:
-            raise ValueError(f"Quality check failed: {quality['issues']}")
+            raise ValueError(f"Script quality gate rejected the story: {quality['issues']}")
 
         scenes = self.scene_planner.plan(script_text)
-        if not scenes:
-            scenes = [
-                {
-                    "index": 1,
-                    "description": script_text,
-                    "duration_seconds": 5,
-                    "characters": ["stickman"],
-                    "actions": ["present the topic"],
-                }
-            ]
+        if len(scenes) < 12:
+            raise ValueError(f"Scene planner produced only {len(scenes)} shots; at least 12 are required.")
 
         artifact_name = self.renderer.make_output_name(topic)
-        voice_profile = VoiceProfile(name=os.getenv("VOICE_NAME", "stickman-neutral"))
+        voice_profile = VoiceProfile(
+            name=os.getenv("VOICE_NAME", "en-US-AriaNeural"),
+            language=os.getenv("VOICE_LANGUAGE", "en"),
+            speed_wpm=int(os.getenv("VOICE_SPEED_WPM", "155")),
+        )
         voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
-        voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
+        voice_packet = self.voice_generator.generate(
+            script_text, voice_profile, output_path=voice_path
+        )
 
         title = self._build_title(topic)
         description = self._build_description(topic, script_text, len(scenes))
@@ -97,6 +94,13 @@ class ProductionOrchestrator:
             output_name=artifact_name,
             audio_path=voice_packet.get("audio_path"),
         )
+
+        render_quality = self.quality_checker.check_render(render_result, voice_packet)
+        if not render_quality["passed"]:
+            raise RuntimeError(
+                "Pre-upload video quality gate rejected the render: "
+                + ", ".join(render_quality["issues"])
+            )
 
         privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
         if dry_run:
@@ -124,9 +128,11 @@ class ProductionOrchestrator:
             "description": description,
             "tags": tags,
             "script": script_text,
+            "script_provider": script_packet.get("provider", "unknown"),
             "scenes": scenes,
             "voice": voice_packet,
             "render": render_result,
+            "render_quality": render_quality,
             "upload": upload_result,
             "quality": quality,
             "validation": validation,
