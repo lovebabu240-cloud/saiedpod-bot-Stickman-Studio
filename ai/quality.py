@@ -8,7 +8,7 @@ from typing import Any
 
 
 class QualityChecker:
-    """Reject short, static, low-resolution, or silent Shorts before upload."""
+    """Reject weak scripts and Shorts without real word-level audio alignment."""
 
     def __init__(self, min_length: int = 20):
         self.min_length = min_length
@@ -25,7 +25,7 @@ class QualityChecker:
         opening = " ".join(words[:12])
         if "?" not in text[:100] and not re.search(r"\b(look|wait|imagine)\b", opening, re.I):
             issues.append("weak_opening_hook")
-        if not re.search(r"\b(real problem|turns out|never read|but then|the twist)\b", text, re.I):
+        if not re.search(r"\b(real problem|the twist)\??", text, re.I):
             issues.append("missing_twist_or_payoff")
 
         return {
@@ -61,8 +61,20 @@ class QualityChecker:
             issues.append("narration_audio_missing")
         if render.get("audio") != "voice_music_sfx_mixed":
             issues.append("voice_music_sfx_mix_missing")
-        if voice and voice.get("status") not in {"generated", "generated_fallback"}:
-            issues.append("voice_generation_failed")
+
+        voice = voice or {}
+        if voice.get("status") != "generated" or voice.get("provider") != "edge_tts_neural":
+            issues.append("neural_voice_not_available")
+        expected_words = int(voice.get("word_count") or 0)
+        aligned_words = len(voice.get("word_timestamps") or [])
+        if not voice.get("word_alignment_complete"):
+            issues.append("word_level_caption_alignment_missing")
+        if expected_words <= 0 or aligned_words != expected_words:
+            issues.append("word_boundary_count_mismatch")
+        if int(render.get("word_boundary_count") or 0) != aligned_words:
+            issues.append("render_word_boundary_count_mismatch")
+        if not render.get("word_level_captions"):
+            issues.append("word_level_caption_rendering_missing")
 
         return {
             "passed": not issues,
@@ -75,6 +87,8 @@ class QualityChecker:
                 "scene_count": scene_count,
                 "static_ratio": static_ratio,
                 "voice_present": bool(render.get("voice_present")),
+                "word_boundary_count": aligned_words,
+                "word_alignment_complete": bool(voice.get("word_alignment_complete")),
             },
         }
 
