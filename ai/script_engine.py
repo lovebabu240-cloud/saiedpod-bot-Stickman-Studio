@@ -112,7 +112,7 @@ class ScriptGenerator:
             )
         if not re.search(r"\b(real problem|the twist)\??", script, re.I):
             raise RuntimeError("OpenAI script is missing its required explicit final payoff marker.")
-        if not re.search(r"[?!]", script[:100]):
+        if not re.search(r"[?!]|\\b(wait|look|imagine)\\b", script[:100], re.I):
             raise RuntimeError("OpenAI script does not establish a strong opening hook.")
 
         return {
