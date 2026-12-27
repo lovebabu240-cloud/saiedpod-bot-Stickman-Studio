@@ -28,15 +28,15 @@ class ScenePlanner:
         return ScenePlanner.ACTIONS[index % len(ScenePlanner.ACTIONS)]
 
     def plan(self, script: str) -> list[dict]:
-        words = re.findall(r"\\S+", (script or "").strip())
+        words = re.findall(r"\S+", (script or "").strip())
         if not words:
             return []
 
-        scenes: list[dict] = []
         chunks = [
             words[start : start + self.WORDS_PER_SHOT]
             for start in range(0, len(words), self.WORDS_PER_SHOT)
         ]
+        scenes: list[dict] = []
         for index, chunk in enumerate(chunks, start=1):
             caption = " ".join(chunk).strip()
             action = self._action_for(caption, index - 1)
