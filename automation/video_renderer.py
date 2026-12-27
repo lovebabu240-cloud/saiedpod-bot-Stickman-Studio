@@ -454,11 +454,34 @@ class VideoRenderer:
                 "-movflags", "+faststart",
             ],
         )
+        scene_total = len(scene_list)
+        scene_timing_mode = "word_boundaries"
+        scene_edges = [0]
+        if word_timestamps and all(
+            int(scene.get("word_start", -1)) >= 0
+            and int(scene.get("word_start", -1)) < len(word_timestamps)
+            for scene in scene_list[1:]
+        ):
+            # Start each new visual beat on the exact audio timestamp of its first word.
+            for index, scene in enumerate(scene_list[1:], start=1):
+                word_index = int(scene.get("word_start") or 0)
+                proposed = round(float(word_timestamps[word_index]["start"]) * self.FPS)
+                remaining = scene_total - index
+                earliest = scene_edges[-1] + 1
+                latest = total_frames - remaining
+                scene_edges.append(min(max(proposed, earliest), latest))
+        else:
+            scene_timing_mode = "even_fallback"
+            scene_edges = [
+                round(index * total_frames / scene_total)
+                for index in range(scene_total)
+            ]
+        scene_edges.append(total_frames)
+
         try:
-            scene_total = len(scene_list)
             for index, scene in enumerate(scene_list, start=1):
-                frame_start = round((index - 1) * total_frames / scene_total)
-                frame_end = round(index * total_frames / scene_total)
+                frame_start = scene_edges[index - 1]
+                frame_end = scene_edges[index]
                 frame_count = max(1, frame_end - frame_start)
                 for frame_index in range(frame_count):
                     progress = frame_index / max(1, frame_count - 1)
@@ -549,6 +572,7 @@ class VideoRenderer:
             "scene_count": len(scene_list),
             "word_boundary_count": len(word_timestamps or []),
             "word_level_captions": bool(word_timestamps),
+            "scene_timing_mode": scene_timing_mode,
             "static_ratio": round(static_ratio, 4),
             "mean_motion": round(mean_motion, 3),
             "voice_present": voice_present,
