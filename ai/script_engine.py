@@ -17,6 +17,34 @@ class ScriptGenerator:
     MAX_WORDS = 100
     DEFAULT_MODEL = "gpt-6-luna"
 
+    @staticmethod
+    def _sentence_split(text: str) -> list[str]:
+        return [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+
+    @staticmethod
+    def _topic_phrase(topic: str) -> str:
+        cleaned = re.sub(r"\s+", " ", (topic or "a student making a homework excuse")).strip()
+        return " ".join(cleaned.split()[:8]) or "a homework excuse"
+
+    def _strengthen_opening(self, script: str, topic: str) -> str:
+        text = re.sub(r"\s+", " ", (script or "")).strip()
+        if not text:
+            return text
+
+        sentences = self._sentence_split(text)
+        if not sentences:
+            return text
+
+        opening = " ".join(re.findall(r"\b[\w'-]+\b", " ".join(sentences[:1]))[:12]).lower()
+        needs_help = not re.search(r"[?!]|\b(wait|look|imagine)\b", opening, re.I)
+        if not needs_help:
+            return text
+
+        replacement = f"Wait—how did {self._topic_phrase(topic)} go wrong so fast?"
+        if len(sentences) == 1:
+            return replacement
+        return " ".join([replacement, *sentences[1:]])
+
     def _generate_openai(self, topic: str, style: str) -> dict:
         api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
         if not api_key:
@@ -104,6 +132,8 @@ class ScriptGenerator:
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise RuntimeError(f"OpenAI returned an invalid script response: {exc}") from exc
 
+        script = self._strengthen_opening(script, topic)
+
         words = re.findall(r"\b[\w'-]+\b", script)
         if not self.MIN_WORDS <= len(words) <= self.MAX_WORDS:
             raise RuntimeError(
@@ -120,7 +150,7 @@ class ScriptGenerator:
             "style": style,
             "title": title,
             "script": script,
-            "beats": [part.strip() for part in re.split(r"(?<=[.!?])\s+", script) if part.strip()],
+            "beats": [part.strip() for part in self._sentence_split(script)],
             "word_count": len(words),
             "provider": f"openai:{model}",
             "status": "generated",
