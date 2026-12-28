@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from typing import Dict, List
 
 
@@ -37,7 +37,9 @@ class ScenePlanner:
             return "Hook"
         if index == total:
             return "Punchline"
-        if index == total - 1 and total >= 3:
+        if index == total - 1 and total >= 4:
+            return "Twist"
+        if index == total - 2 and total >= 4:
             return "Escalation"
         return f"Beat {index}"
 
@@ -46,22 +48,29 @@ class ScenePlanner:
             return "fast zoom in"
         if index == total:
             return "reaction zoom"
+        if index == total - 1:
+            return "snap push in"
+        if index % 3 == 0:
+            return "handheld push"
         if index % 2 == 0:
             return "pan and push"
         return "quick cut"
 
     def _scene_actions(self, sentence: str, index: int, total: int) -> list[str]:
-        actions = ["animate gesture", "keep motion visible"]
         lowered = sentence.lower()
         if index == 1:
-            actions = ["introduce setup", "point at the problem"]
-        elif index == total:
-            actions = ["freeze for punchline", "look at camera"]
-        elif "panic" in lowered or "wrong" in lowered or "fail" in lowered:
-            actions = ["panic", "gesture wildly"]
-        elif "run" in lowered or "move" in lowered or "go" in lowered:
-            actions = ["move across frame", "swing arms"]
-        return actions
+            return ["introduce setup", "point at the problem", "lean forward"]
+        if index == total:
+            return ["freeze for punchline", "look at camera", "shrug"]
+        if index == total - 1:
+            return ["hesitate", "turn back", "prepare a bad idea"]
+        if any(token in lowered for token in ("panic", "wrong", "fail", "chaos", "mess", "broken")):
+            return ["panic", "gesture wildly", "step back"]
+        if any(token in lowered for token in ("run", "move", "go", "rush", "jump")):
+            return ["move across frame", "swing arms", "quick stop"]
+        if any(token in lowered for token in ("fix", "plan", "try", "build")):
+            return ["test the idea", "gesture toward the fix", "nod quickly"]
+        return ["animate gesture", "keep motion visible"]
 
     def plan(self, script: str) -> List[Dict]:
         parts = self._sentences(script)
@@ -72,9 +81,9 @@ class ScenePlanner:
                         index=1,
                         title="Hook",
                         description=(script or "").strip() or "Stickman setup",
-                        duration_seconds=4,
+                        duration_seconds=5,
                         characters=["stickman"],
-                        actions=["introduce setup"],
+                        actions=["introduce setup", "point at the problem"],
                         camera="fast zoom in",
                         beat="hook",
                     )
@@ -85,8 +94,10 @@ class ScenePlanner:
         total = len(parts)
         for index, part in enumerate(parts, start=1):
             word_count = max(1, len(part.split()))
-            duration_seconds = max(3, min(8, round(word_count / 3.0)))
+            duration_seconds = max(4, min(8, round(word_count / 3.0)))
             title = self._scene_title(index, total)
+            actions = self._scene_actions(part, index, total)
+            camera = self._scene_camera(index, total)
             scenes.append(
                 asdict(
                     Scene(
@@ -95,8 +106,8 @@ class ScenePlanner:
                         description=part,
                         duration_seconds=duration_seconds,
                         characters=["stickman"],
-                        actions=self._scene_actions(part, index, total),
-                        camera=self._scene_camera(index, total),
+                        actions=actions,
+                        camera=camera,
                         beat=("hook" if index == 1 else "punchline" if index == total else "escalation"),
                     )
                 )
