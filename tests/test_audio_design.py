@@ -78,6 +78,8 @@ def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypa
     filter_complex = commands[0][commands[0].index("-filter_complex") + 1]
     assert "sidechaincompress" in filter_complex
     assert "amix=inputs=3" in filter_complex
+    assert "volume=5.0[bg]" in filter_complex
+    assert "sidechaincompress=threshold=0.08:ratio=3" in filter_complex
 
 
 def test_audio_mix_falls_back_to_voice_if_ffmpeg_fails(tmp_path, monkeypatch):
