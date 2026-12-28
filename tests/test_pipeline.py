@@ -58,14 +58,18 @@ def test_validator_rejects_weak_script() -> None:
 
 
 def test_validator_accepts_richer_script() -> None:
-    script = (
-        "The stickman sees the button and freezes. "
-        "He presses it anyway, and the room explodes into chaos. "
-        "Then the final twist reveals the button only ordered pizza."
-    )
-    result = AIValidator().validate_script(script)
+    from datetime import date
+    from ai.script_engine import ScriptGenerator
+
+    packet = ScriptGenerator(
+        today_provider=lambda: date(2026, 12, 28)
+    ).generate_script("daily stickman studio update")
+    result = AIValidator().validate_script(packet["script"])
 
     assert result["valid"] is True
+    assert result["dialogue_count"] >= 2
+    assert result["concrete_action_count"] >= 4
+    assert result["hook_word_count"] <= 16
 
 
 def test_quality_checker_rejects_repetitive_text() -> None:
