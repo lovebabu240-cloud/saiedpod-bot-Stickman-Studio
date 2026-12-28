@@ -44,6 +44,23 @@ def test_procedural_music_and_scene_effects_are_real_wav_tracks(tmp_path):
         assert audio.getnframes() == 96_000
 
 
+def test_music_tail_starts_at_reported_millisecond_boundary(tmp_path):
+    designer = AudioDesigner(tmp_path)
+    music = tmp_path / "source.wav"
+    tail = tmp_path / "tail.wav"
+    designer._render_music(2.0, music)
+
+    exact_speech_duration = 1.23456
+    designer._render_music_tail(music, exact_speech_duration, 2.0, tail)
+
+    expected_start = int(round(round(exact_speech_duration, 3) * 48_000))
+    with wave.open(str(tail), "rb") as output:
+        samples = np.frombuffer(output.readframes(output.getnframes()), dtype="<i2")
+
+    assert np.max(np.abs(samples[:expected_start])) == 0
+    assert float(np.sqrt(np.mean(samples[expected_start:].astype(np.float64) ** 2))) > 100.0
+
+
 def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypatch):
     voice = tmp_path / "voice.wav"
     with wave.open(str(voice), "wb") as output:
