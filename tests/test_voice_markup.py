@@ -7,6 +7,7 @@ from automation.voice import VoiceGenerator, VoiceProfile
 
 def test_espeak_is_run_with_ssml_markup_enabled(tmp_path, monkeypatch):
     commands = []
+    monkeypatch.setenv("VOICE_ENGINE", "espeak")
 
     def fake_which(name):
         return "espeak-ng" if name in {"espeak-ng", "espeak"} else None
