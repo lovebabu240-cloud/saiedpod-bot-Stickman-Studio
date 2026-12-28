@@ -60,6 +60,11 @@ jobs:
           assert audio.get("status") == "mixed", audio
           assert audio.get("music") == "original_procedural_bed", audio
           assert audio.get("sfx_count", 0) >= 5, audio
+          timing = report.get("voice_timing") or {}
+          render = report.get("render") or {}
+          assert abs(float(audio.get("duration_seconds", 0)) - float(render.get("duration_seconds", 0))) < 0.1
+          assert timing.get("speech_duration_seconds", 0) > 0
+          assert timing.get("music_tail_seconds", 99) <= 1.1, timing
           assert audio.get("music_gain", 0) >= 4.5, audio
           assert audio.get("music_ducking", {}).get("ratio", 0) >= 3, audio
           assert Path(audio["audio_path"]).is_file()
