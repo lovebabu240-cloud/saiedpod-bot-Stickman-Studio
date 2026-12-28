@@ -156,8 +156,12 @@ class ScriptGenerator:
         connectors = ['First', 'Then', 'Next', 'After that', 'Finally']
         for idx, scene in enumerate(scenes, start=1):
             desc = str(scene.get('description') or '').strip()
-            # Visual-focus metadata is for the renderer, never for spoken narration.
-            desc = re.sub(r'\\s*Visual focus:.*
+            # Visual-focus metadata belongs in the artwork, not the narration.
+            desc = desc.split('Visual focus:', 1)[0].strip().rstrip('.')
+            if desc:
+                parts.append(f'{connectors[idx - 1]}, {desc.lower()}')
+        parts.append(concept.ending)
+        return ' '.join(parts)
 
     def _normalize_packet(self, topic: str, packet: dict[str, Any]) -> dict[str, Any]:
         topic = self._topic_core(topic)
