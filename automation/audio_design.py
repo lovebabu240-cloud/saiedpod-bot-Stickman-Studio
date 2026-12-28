@@ -251,8 +251,15 @@ class AudioDesigner:
                 }
             )
         except Exception as exc:
-            log.warning("Audio layer mix failed; keeping voice-only track: %s", exc)
-            result["reason"] = f"{type(exc).__name__}: {exc}"[:300]
+            details = str(exc)
+            if isinstance(exc, subprocess.CalledProcessError):
+                diagnostic = exc.stderr or exc.stdout
+                if diagnostic:
+                    if isinstance(diagnostic, bytes):
+                        diagnostic = diagnostic.decode("utf-8", errors="replace")
+                    details = f"{details} | ffmpeg: {str(diagnostic).strip()}"
+            log.warning("Audio layer mix failed; keeping voice-only track: %s", details)
+            result["reason"] = f"{type(exc).__name__}: {details}"[:400]
             for temporary in (music_path, sfx_path, mixed_path):
                 temporary.unlink(missing_ok=True)
         return result
