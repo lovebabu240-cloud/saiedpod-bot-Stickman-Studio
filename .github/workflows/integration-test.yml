@@ -39,10 +39,28 @@ jobs:
           pip install -r requirements.txt
       - name: Render an end-to-end dry run
         run: python run.py --dry-run
-      - name: Verify MP4 and run report exist
+      - name: Verify MP4, neural voice, music, and sound effects
         run: |
           test -s artifacts/run_result.json
           find artifacts/videos -maxdepth 1 -type f -name '*.mp4' -size +0c | grep -q .
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("artifacts/run_result.json").read_text(encoding="utf-8"))
+          voice = report.get("voice") or {}
+          audio = report.get("audio_design") or {}
+
+          assert voice.get("status") == "generated", voice
+          assert voice.get("engine") == "kokoro-onnx", voice
+          assert audio.get("status") == "mixed", audio
+          assert audio.get("music") == "original_procedural_bed", audio
+          assert audio.get("sfx_count", 0) >= 3, audio
+          assert Path(audio["audio_path"]).is_file()
+          assert Path(audio["music_path"]).is_file()
+          assert Path(audio["sfx_path"]).is_file()
+          print("Verified Kokoro neural narration, original music, and scene SFX.")
+          PY
       - name: Upload test render
         uses: actions/upload-artifact@v4
         with:
