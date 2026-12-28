@@ -37,8 +37,10 @@ jobs:
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
       YOUTUBE_PRIVACY_STATUS: ${{ github.event.inputs.privacy_status || secrets.YOUTUBE_PRIVACY_STATUS || 'private' }}
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      OPENAI_MODEL: ${{ secrets.OPENAI_MODEL || 'gpt-4.1-mini' }}
+      VOICE_ENGINE: kokoro
+      KOKORO_VOICE: af_heart
+      KOKORO_LANG: en-us
+      KOKORO_CACHE_DIR: ~/.cache/stickman-studio/kokoro
     steps:
       - uses: actions/checkout@v4
       - name: Verify required secrets
@@ -47,13 +49,17 @@ jobs:
           test -n "$YOUTUBE_CLIENT_ID" || { echo "::error::Missing repository secret YOUTUBE_CLIENT_ID"; exit 1; }
           test -n "$YOUTUBE_CLIENT_SECRET" || { echo "::error::Missing repository secret YOUTUBE_CLIENT_SECRET"; exit 1; }
           test -n "$YOUTUBE_REFRESH_TOKEN" || { echo "::error::Missing repository secret YOUTUBE_REFRESH_TOKEN"; exit 1; }
-          test -n "$OPENAI_API_KEY" || { echo "::error::Missing repository secret OPENAI_API_KEY"; exit 1; }
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements.txt
+      - name: Cache Kokoro neural voice model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/stickman-studio/kokoro
+          key: kokoro-onnx-int8-v1.0-voices-v1.0
       - name: Install eSpeak NG
         run: |
           sudo apt-get update
