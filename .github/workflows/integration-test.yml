@@ -80,8 +80,10 @@ jobs:
           assert sample_peak <= 0.83, sample_peak
           import re
           import subprocess
+          import imageio_ffmpeg
+          ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
           loudness = subprocess.run(
-              ["ffmpeg", "-hide_banner", "-nostats", "-i", audio["audio_path"],
+              [ffmpeg_exe, "-hide_banner", "-nostats", "-i", audio["audio_path"],
                "-filter_complex", "ebur128=peak=true", "-f", "null", "-"],
               capture_output=True, text=True, check=True,
           )
