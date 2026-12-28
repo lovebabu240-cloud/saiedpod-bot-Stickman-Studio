@@ -102,6 +102,28 @@ def test_quality_checker_accepts_reasonable_script_packet() -> None:
     assert result["passed"] is True
 
 
+def test_title_selection_keeps_story_concept_title_exact():
+    from automation.orchestrator import ProductionOrchestrator
+
+    orchestrator = ProductionOrchestrator(output_dir=Path("artifacts"))
+    story_title = "The Cleaning Robot Fired Its Owner"
+    title, meta = orchestrator._select_title(
+        "daily stickman studio update",
+        "The cleaning robot scans the studio and marks Stickman as trash.",
+        [
+            {"title": "Marked for Cleaning", "description": "The robot scans Stickman.", "duration_seconds": 4, "camera": "zoom in", "actions": ["scan"]},
+            {"title": "The Wrong Target", "description": "The robot vacuums the chair.", "duration_seconds": 6, "camera": "pan", "actions": ["vacuum"]},
+            {"title": "The Hiding Place", "description": "The robot labels the sign clutter.", "duration_seconds": 6, "camera": "pan", "actions": ["label"]},
+            {"title": "The Diagnosis", "description": "The robot detects its owner.", "duration_seconds": 5, "camera": "zoom", "actions": ["detect"]},
+            {"title": "Promotion to Trash", "description": "The robot bins Stickman.", "duration_seconds": 6, "camera": "pull back", "actions": ["drop"]},
+        ],
+        concept=story_title,
+    )
+
+    assert title == story_title
+    assert meta["best"]["title"] == story_title
+
+
 def test_title_selection_prefers_clickable_variants(monkeypatch):
     from automation.orchestrator import ProductionOrchestrator
 
