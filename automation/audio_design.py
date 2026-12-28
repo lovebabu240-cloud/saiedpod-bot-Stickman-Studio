@@ -210,7 +210,7 @@ class AudioDesigner:
                 "attack=25:release=350[duckbg];"
                 "[sfx][sidechain]sidechaincompress=threshold=0.035:ratio=5:"
                 "attack=5:release=180[ducksfx];"
-                "[voiceout][duckbg][ducksfx]amix=inputs=3:duration=first:"
+                "[voiceout][duckbg][ducksfx]amix=inputs=3:duration=longest:"
                 "dropout_transition=0:normalize=0,apad=pad_dur=0.15,"
                 f"atrim=duration={duration:.3f},alimiter=limit=0.95,aresample=48000[aout]"
             )
@@ -247,6 +247,7 @@ class AudioDesigner:
                     "sfx_count": sfx_count,
                     "duration_seconds": duration,
                     "sample_rate": self.sample_rate,
+                    "mix_duration_policy": "longest_track_then_trim_to_video",
                     "mix": "voice + sidechain-ducked music + scene-timed sfx",
                     "music_gain": 5.0,
                     "music_ducking": {"threshold": 0.08, "ratio": 3.0, "attack_ms": 25, "release_ms": 350},
