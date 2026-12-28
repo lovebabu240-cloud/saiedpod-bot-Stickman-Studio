@@ -196,11 +196,11 @@ class VoiceGenerator:
                 "display flashes", "announces", "robot says", "machine says",
             )
             stickman_attribution = re.compile(
-                r"\\b(?:stickman|he)\\s+(?:orders|says|yells|shouts|asks|begs|cries)\\s*[,.:]?\\s*$",
+                r"\b(?:stickman|he)\s+(?:orders|says|yells|shouts|asks|begs|cries)\s*[,.:]?\s*$",
                 flags=re.IGNORECASE,
             )
             stickman_after = re.compile(
-                r"^\\s*(?:stickman|he)\\s+(?:orders|says|yells|shouts|asks|begs|cries)\\b",
+                r"^\s*(?:stickman|he)\s+(?:orders|says|yells|shouts|asks|begs|cries)\b",
                 flags=re.IGNORECASE,
             )
 
