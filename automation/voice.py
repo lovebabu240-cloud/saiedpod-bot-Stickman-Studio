@@ -167,21 +167,103 @@ class VoiceGenerator:
             wav_file.setframerate(int(sample_rate))
             wav_file.writeframes(pcm.tobytes())
 
-    def _generate_kokoro(self, text: str, profile: VoiceProfile, path: Path) -> str:
+    def _dialogue_voice_segments(self, text: str, available: set[str], base_voice: str):
+        """Split quoted dialogue and select character voices from nearby attribution."""
+        robot_voice = os.getenv("KOKORO_ROBOT_VOICE", "am_michael").strip() or base_voice
+        stickman_voice = os.getenv("KOKORO_CHARACTER_VOICE", "am_adam").strip() or base_voice
+        if robot_voice not in available:
+            robot_voice = base_voice
+        if stickman_voice not in available:
+            stickman_voice = base_voice
+
+        pattern = re.compile(r'[“"]([^”"]+)[”"]')
+        matches = list(pattern.finditer(text or ""))
+        if not matches:
+            return [(self._sanitize_text(text), base_voice)], {}
+
+        segments = []
+        dialogue_voices = {}
+        cursor = 0
+        for match in matches:
+            prefix = (text or "")[cursor:match.start()]
+            if prefix.strip():
+                segments.append((self._sanitize_text(prefix), base_voice))
+
+            before = (text or "")[max(0, match.start() - 100):match.start()].lower()
+            after = (text or "")[match.end():match.end() + 90].lower()
+            robot_cues = (
+                "labels it", "screen flashes", "screen reads", "prints",
+                "display flashes", "announces", "robot says", "machine says",
+            )
+            stickman_cues = (
+                "stickman orders", "stickman says", "stickman yells",
+                "he orders", "he says", "he yells", "he shouts",
+                "he asks", "he begs", "he cries",
+            )
+
+            if any(cue in before for cue in robot_cues):
+                speaker, selected_voice = "robot", robot_voice
+            elif any(cue in after for cue in stickman_cues):
+                speaker, selected_voice = "stickman", stickman_voice
+            else:
+                speaker, selected_voice = "stickman", stickman_voice
+
+            dialogue_voices[speaker] = selected_voice
+            segments.append((self._sanitize_text(match.group(1)), selected_voice))
+            cursor = match.end()
+
+        suffix = (text or "")[cursor:]
+        if suffix.strip():
+            segments.append((self._sanitize_text(suffix), base_voice))
+        return [(segment, voice) for segment, voice in segments if segment], dialogue_voices
+
+    def _generate_kokoro(self, text: str, profile: VoiceProfile, path: Path) -> dict[str, object]:
+        import numpy as np
+
         engine = self._load_kokoro()
-        available = engine.get_voices()
+        available = set(engine.get_voices())
         voice = os.getenv("KOKORO_VOICE", "af_heart").strip() or "af_heart"
         if voice not in available:
-            raise ValueError(f"Kokoro voice {voice!r} is unavailable. Available voices: {available}")
+            raise ValueError(f"Kokoro voice {voice!r} is unavailable. Available voices: {sorted(available)}")
 
-        samples, sample_rate = engine.create(
-            self._sanitize_text(text),
-            voice=voice,
-            speed=self._kokoro_speed(profile),
-            lang=os.getenv("KOKORO_LANG", "en-us"),
-        )
-        self._write_float_wav(path, samples, sample_rate)
-        return voice
+        segments, dialogue_voices = self._dialogue_voice_segments(text, available, voice)
+        speed = self._kokoro_speed(profile)
+        lang = os.getenv("KOKORO_LANG", "en-us")
+        audio_parts = []
+        sample_rate = None
+        silence_gap = 0.10
+
+        for index, (segment_text, segment_voice) in enumerate(segments):
+            samples, current_rate = engine.create(
+                segment_text,
+                voice=segment_voice,
+                speed=speed,
+                lang=lang,
+            )
+            samples = np.asarray(samples, dtype=np.float32).reshape(-1)
+            if samples.size == 0:
+                continue
+            if sample_rate is None:
+                sample_rate = int(current_rate)
+            elif int(current_rate) != sample_rate:
+                raise RuntimeError("Kokoro returned inconsistent sample rates between speech segments.")
+            audio_parts.append(samples)
+            if index < len(segments) - 1:
+                audio_parts.append(np.zeros(int(sample_rate * silence_gap), dtype=np.float32))
+
+        if not audio_parts or sample_rate is None:
+            raise RuntimeError("Kokoro returned no speech segments.")
+        combined = np.concatenate(audio_parts)
+        self._write_float_wav(path, combined, sample_rate)
+        return {
+            "base_voice": voice,
+            "dialogue_voices": dialogue_voices,
+            "segment_count": len(segments),
+            "available_character_voices": {
+                "stickman": os.getenv("KOKORO_CHARACTER_VOICE", "am_adam") in available,
+                "robot": os.getenv("KOKORO_ROBOT_VOICE", "am_michael") in available,
+            },
+        }
 
     def _wav_duration(self, path: Path) -> float:
         """Return the actual WAV duration after synthesis/normalization."""
@@ -274,8 +356,11 @@ class VoiceGenerator:
 
         if requested_engine != "espeak":
             try:
-                voice = self._generate_kokoro(text, profile, path)
-                result["voice"] = voice
+                voice_info = self._generate_kokoro(text, profile, path)
+                result["voice"] = voice_info["base_voice"]
+                result["dialogue_voices"] = voice_info["dialogue_voices"]
+                result["speech_segments"] = voice_info["segment_count"]
+                result["available_character_voices"] = voice_info["available_character_voices"]
                 result["engine"] = "kokoro-onnx"
                 result["normalized"] = self._normalize_audio(path)
                 result["duration_seconds"] = round(self._wav_duration(path), 3)
