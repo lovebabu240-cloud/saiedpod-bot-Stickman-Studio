@@ -220,7 +220,7 @@ class AudioDesigner:
                 "[0:a]aresample=48000,volume=1.0[voice];"
                 "[1:a]aresample=48000,asplit=2[music_duck_raw][music_tail_raw];"
                 "[music_duck_raw]volume=8.0[bg];"
-                "[music_tail_raw]volume=8.0,"
+                f"[music_tail_raw]volume='if(gte(t,{speech_duration:.3f}),8,0)',"
                 f"afade=t=in:st={speech_duration:.3f}:d={fade_in_seconds:.3f},"
                 f"afade=t=out:st={fade_out_start:.3f}:d={fade_out_seconds:.3f}[music_tail];"
                 "[2:a]aresample=48000,volume=0.80[sfx];"
@@ -232,7 +232,7 @@ class AudioDesigner:
                 "[voiceout][duckbg][ducksfx][music_tail]amix=inputs=4:duration=longest:"
                 "dropout_transition=0:normalize=0,"
                 f"apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},"
-                "alimiter=limit=0.95,aresample=48000[aout]"
+                "alimiter=limit=0.89,aresample=48000[aout]"
             )
             command = [
                 ffmpeg,
