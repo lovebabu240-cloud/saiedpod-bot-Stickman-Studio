@@ -38,3 +38,57 @@ def test_scene_frame_is_vertical_rgb_and_renders_beat_prop(tmp_path):
     assert frame.shape == (1920, 1080, 3)
     assert frame.dtype == np.uint8
     assert np.unique(frame.reshape(-1, 3), axis=0).shape[0] > 20
+
+
+def test_cleaning_robot_story_renders_a_robot_specific_scan_prop(tmp_path):
+    from PIL import Image, ImageDraw
+
+    renderer = VideoRenderer(output_dir=tmp_path)
+    image = Image.new("RGBA", renderer.size, (0, 0, 0, 255))
+    draw = ImageDraw.Draw(image)
+    renderer._draw_scene_prop(
+        draw,
+        {
+            "title": "Marked for Cleaning",
+            "description": "A robot vacuum scans Stickman and projects a red X.",
+            "visual_focus": "robot scan and red X",
+            "narration": "The robot scans him and tags him as trash.",
+            "beat": "hook",
+        },
+    )
+
+    pixels = np.asarray(image)
+    stage_prop = pixels[1165:1510, 160:500, :]
+    red_scan_pixels = (
+        (stage_prop[:, :, 0] > 220)
+        & (stage_prop[:, :, 1] < 120)
+        & (stage_prop[:, :, 2] < 130)
+    )
+    assert int(red_scan_pixels.sum()) > 150
+    assert np.unique(stage_prop.reshape(-1, 4), axis=0).shape[0] > 40
+
+
+def test_cleaning_robot_punchline_draws_bin_and_recyclable_label(tmp_path):
+    from PIL import Image, ImageDraw
+
+    renderer = VideoRenderer(output_dir=tmp_path)
+    image = Image.new("RGBA", renderer.size, (0, 0, 0, 255))
+    draw = ImageDraw.Draw(image)
+    renderer._draw_scene_prop(
+        draw,
+        {
+            "title": "Promotion to Trash",
+            "description": "The robot drops Stickman into a bin and labels him recyclable.",
+            "visual_focus": "Stickman in bin with RECYCLABLE label",
+            "beat": "punchline",
+        },
+    )
+
+    pixels = np.asarray(image)
+    prop = pixels[1165:1510, 160:500, :]
+    green_pixels = (
+        (prop[:, :, 1] > 170)
+        & (prop[:, :, 0] < 190)
+        & (prop[:, :, 2] < 210)
+    )
+    assert int(green_pixels.sum()) > 100
