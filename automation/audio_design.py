@@ -195,6 +195,21 @@ class AudioDesigner:
             if not voice.is_file() or voice.stat().st_size == 0:
                 raise FileNotFoundError(f"Voice WAV missing or empty: {voice}")
 
+            with wave.open(str(voice), "rb") as speech:
+                speech_rate = speech.getframerate()
+                speech_duration = speech.getnframes() / float(speech_rate) if speech_rate else 0.0
+            if speech_duration <= 0:
+                raise RuntimeError("Voice WAV has no measurable speech duration.")
+            if speech_duration > duration + 0.02:
+                raise RuntimeError(
+                    f"Voice duration ({speech_duration:.3f}s) exceeds video duration ({duration:.3f}s)."
+                )
+
+            music_tail_seconds = max(0.0, duration - speech_duration)
+            fade_in_seconds = min(0.08, music_tail_seconds)
+            fade_out_seconds = min(0.25, music_tail_seconds)
+            fade_out_start = max(speech_duration, duration - fade_out_seconds)
+
             self._render_music(duration, music_path)
             sfx_count = self._render_sfx(scenes, duration, sfx_path)
             ffmpeg = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
@@ -203,16 +218,21 @@ class AudioDesigner:
 
             filter_complex = (
                 "[0:a]aresample=48000,volume=1.0[voice];"
-                "[1:a]aresample=48000,volume=8.0[bg];"
+                "[1:a]aresample=48000,asplit=2[music_duck_raw][music_tail_raw];"
+                "[music_duck_raw]volume=8.0[bg];"
+                f"[music_tail_raw]volume=8.0:enable='gte(t,{speech_duration:.3f})',"
+                f"afade=t=in:st={speech_duration:.3f}:d={fade_in_seconds:.3f},"
+                f"afade=t=out:st={fade_out_start:.3f}:d={fade_out_seconds:.3f}[music_tail];"
                 "[2:a]aresample=48000,volume=0.80[sfx];"
                 "[voice]asplit=2[voiceout][sidechain];"
                 "[bg][sidechain]sidechaincompress=threshold=0.08:ratio=3:"
                 "attack=25:release=350[duckbg];"
                 "[sfx][sidechain]sidechaincompress=threshold=0.035:ratio=5:"
                 "attack=5:release=180[ducksfx];"
-                "[voiceout][duckbg][ducksfx]amix=inputs=3:duration=longest:"
-                "dropout_transition=0:normalize=0,apad=pad_dur=0.15,"
-                f"atrim=duration={duration:.3f},alimiter=limit=0.95,aresample=48000[aout]"
+                "[voiceout][duckbg][ducksfx][music_tail]amix=inputs=4:duration=longest:"
+                "dropout_transition=0:normalize=0,"
+                f"apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},"
+                "alimiter=limit=0.95,aresample=48000[aout]"
             )
             command = [
                 ffmpeg,
@@ -246,8 +266,11 @@ class AudioDesigner:
                     "sfx_path": str(sfx_path),
                     "sfx_count": sfx_count,
                     "duration_seconds": duration,
+                    "speech_duration_seconds": round(speech_duration, 3),
+                    "music_tail_seconds": round(music_tail_seconds, 3),
+                    "music_tail_fade_out_seconds": round(fade_out_seconds, 3),
                     "sample_rate": self.sample_rate,
-                    "mix_duration_policy": "longest_track_then_trim_to_video",
+                    "mix_duration_policy": "speech_mix_plus_faded_music_tail",
                     "mix": "voice + sidechain-ducked music + scene-timed sfx",
                     "music_gain": 8.0,
                     "music_ducking": {"threshold": 0.08, "ratio": 3.0, "attack_ms": 25, "release_ms": 350},
