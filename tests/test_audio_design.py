@@ -87,7 +87,11 @@ def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypa
 
 def test_audio_mix_falls_back_to_voice_if_ffmpeg_fails(tmp_path, monkeypatch):
     voice = tmp_path / "voice.wav"
-    voice.write_bytes(b"existing voice wav")
+    with wave.open(str(voice), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(48_000)
+        output.writeframes(np.zeros(48_000, dtype="<i2").tobytes())
 
     def fail_run(*args, **kwargs):
         raise subprocess.CalledProcessError(1, "ffmpeg", stderr="mock failure")
