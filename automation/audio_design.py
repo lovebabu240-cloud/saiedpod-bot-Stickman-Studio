@@ -157,7 +157,7 @@ class AudioDesigner:
         source_path = Path(music_path)
         target_path = Path(output_path)
         sample_count = max(1, int(round(float(duration) * self.sample_rate)))
-        start_index = min(sample_count, max(0, int(round(float(speech_duration) * self.sample_rate))))
+        start_index = min(sample_count, max(0, int(round(round(float(speech_duration), 3) * self.sample_rate))))
 
         with wave.open(str(source_path), "rb") as source:
             if source.getnchannels() != 1 or source.getsampwidth() != 2 or source.getframerate() != self.sample_rate:
