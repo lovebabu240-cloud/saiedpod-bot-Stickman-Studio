@@ -231,7 +231,7 @@ class AudioDesigner:
                 "attack=5:release=180[ducksfx];"
                 "[voiceout][duckbg][ducksfx][music_tail]amix=inputs=4:duration=longest:"
                 "dropout_transition=0:normalize=0,"
-                f"apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},"
+                f"apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},volume=1.4,"
                 "alimiter=limit=0.89:level=0:attack=5:release=100:latency=1,aresample=48000[aout]"
             )
             command = [
@@ -273,6 +273,7 @@ class AudioDesigner:
                     "mix_duration_policy": "speech_mix_plus_faded_music_tail",
                     "mix": "voice + sidechain-ducked music + scene-timed sfx",
                     "music_gain": 8.0,
+                    "master_gain": 1.4,
                     "music_ducking": {"threshold": 0.08, "ratio": 3.0, "attack_ms": 25, "release_ms": 350},
                 }
             )
