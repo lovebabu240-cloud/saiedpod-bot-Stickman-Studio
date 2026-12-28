@@ -141,7 +141,7 @@ class VoiceGenerator:
         return self._kokoro
 
     def _kokoro_speed(self, profile: VoiceProfile) -> float:
-        default = 1.06 if profile.variant == "energetic" else 1.0
+        default = 1.08 if profile.variant == "energetic" else 1.0
         try:
             speed = float(os.getenv("KOKORO_SPEED", str(default)))
         except ValueError:
