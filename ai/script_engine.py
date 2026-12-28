@@ -1,265 +1,246 @@
-"""AI script generation engine foundation."""
+'''Free concept-first stickman script engine.'''
 
 from __future__ import annotations
 
-import json
 import math
-import os
 import random
 import re
 from dataclasses import dataclass
 from typing import Any
 
-try:  # pragma: no cover - optional runtime dependency
-    from openai import OpenAI
-except Exception:  # pragma: no cover - fallback for local/offline runs
-    OpenAI = None  # type: ignore[assignment]
-
 
 @dataclass(frozen=True)
-class BeatSpec:
+class ConceptSpec:
     title: str
-    camera: str
-    actions: tuple[str, ...]
-    duration_seconds: int
-    beat: str
+    hook: str
+    angle: str
+    opening: str
+    ending: str
 
 
 class ScriptGenerator:
-    """Generate short-form stickman scripts.
-
-    The default path is fully zero-cost: it can generate a strong structured
-    short without any external API calls. If a compatible OpenAI key is present,
-    the optional path still works, but the repository no longer depends on it.
-    """
+    '''Generate short-form stickman scripts without paid APIs.'''
 
     def _topic_core(self, topic: str) -> str:
-        cleaned = (topic or "Stickman Studio update").strip()
-        cleaned = re.sub(r"\s+", " ", cleaned)
-        return cleaned or "Stickman Studio update"
+        cleaned = re.sub(r'\s+', ' ', (topic or 'stickman studio update')).strip()
+        return cleaned or 'stickman studio update'
 
-    def _topic_keywords(self, topic: str) -> list[str]:
-        words = [w.lower() for w in re.findall(r"\b\w+\b", topic)]
+    def _keywords(self, topic: str) -> list[str]:
         stop = {
-            "the", "a", "an", "and", "or", "to", "of", "in", "on", "for", "with", "by", "at",
-            "from", "into", "about", "update", "daily", "new", "best", "video", "short", "shorts",
+            'the', 'a', 'an', 'and', 'or', 'to', 'of', 'in', 'on', 'for', 'with', 'by', 'at', 'from', 'into',
+            'about', 'update', 'daily', 'new', 'best', 'video', 'short', 'shorts', 'how', 'why', 'what', 'is',
+            'are', 'this', 'that', 'these', 'those', 'my', 'your', 'our', 'their', 'too', 'very', 'more',
         }
+        words = [w.lower() for w in re.findall(r'\b\w+\b', topic)]
         return [w for w in words if len(w) > 2 and w not in stop]
 
-    def _make_scene(self, topic: str, index: int, total: int) -> dict[str, Any]:
+    def _concepts(self, topic: str) -> list[ConceptSpec]:
         topic = self._topic_core(topic)
-        total = max(4, int(total or 4))
-        keywords = self._topic_keywords(topic)
-        keyword = keywords[(index - 1) % len(keywords)] if keywords else topic.split()[0].lower()
+        kws = self._keywords(topic)
+        first = kws[0] if kws else topic.split()[0].lower()
+        second = kws[1] if len(kws) > 1 else first
 
-        beat_map = {
-            1: BeatSpec("Hook", "fast zoom in", ("react", "point at the problem"), 6, "hook"),
-            2: BeatSpec("Escalation", "pan left to right", ("panic", "gesture wildly"), 6, "escalation"),
-            3: BeatSpec("Complication", "reaction zoom", ("pause", "look for a fix"), 7, "complication"),
-            4: BeatSpec("Twist", "quick push in", ("freeze", "look at camera"), 7, "twist"),
-            5: BeatSpec("Punchline", "snap zoom out", ("freeze", "shrug", "look at camera"), 7, "punchline"),
+        return [
+            ConceptSpec(
+                title=f'{topic[:34].title()} Goes Wrong Fast',
+                hook=f'What happens when {topic} goes wrong in 5 seconds?',
+                angle='chaos-first',
+                opening=f'The stickman spots the problem around {first} and reacts too late.',
+                ending='The last fix backfires and becomes the punchline.',
+            ),
+            ConceptSpec(
+                title=f'One Bad Idea About {topic[:24].title()}',
+                hook=f'One bad idea is all it takes to ruin {topic}.',
+                angle='bad-idea',
+                opening=f'A tiny mistake around {second} turns the whole scene into a mess.',
+                ending='The stickman freezes, looks at the camera, and loses the argument.',
+            ),
+            ConceptSpec(
+                title=f'{topic[:30].title()} vs Total Chaos',
+                hook=f'Can anyone survive this version of {topic}?',
+                angle='versus-chaos',
+                opening='Every quick fix makes the problem louder, messier, and harder to control.',
+                ending='The final move lands, then immediately makes everything worse.',
+            ),
+            ConceptSpec(
+                title=f'The Worst {first.title()} Fix Ever',
+                hook=f'Nobody should try fixing {topic} like this.',
+                angle='worst-fix',
+                opening=f'The stickman builds a fix around {first}, but it starts to collapse instantly.',
+                ending='The punchline lands when the fix breaks at the exact wrong moment.',
+            ),
+            ConceptSpec(
+                title=f'{topic[:28].title()} in 30 Seconds',
+                hook=f'Can {topic} be explained with one fast joke?',
+                angle='fast-joke',
+                opening='The story races forward, then snaps into a twist just before the end.',
+                ending='The final freeze-frame makes the whole thing feel like a joke with a twist.',
+            ),
+        ]
+
+    def _score_concept(self, concept: ConceptSpec, topic: str) -> int:
+        score = 50
+        lower = concept.title.lower() + ' ' + concept.hook.lower() + ' ' + concept.opening.lower() + ' ' + concept.ending.lower()
+        topic_words = self._keywords(topic)[:4]
+
+        if 28 <= len(concept.title) <= 60:
+            score += 18
+        if any(word in lower for word in topic_words):
+            score += 12
+        if any(marker in lower for marker in ('wrong', 'chaos', 'worst', 'bad idea', 'backfires', 'twist')):
+            score += 12
+        if '?' in concept.hook:
+            score += 6
+        if len(concept.hook) <= 55:
+            score += 6
+        return max(0, min(score, 100))
+
+    def _pick_concept(self, topic: str) -> tuple[ConceptSpec, list[dict[str, Any]]]:
+        scored = [
+            {'title': concept.title, 'hook': concept.hook, 'angle': concept.angle, 'score': self._score_concept(concept, topic), 'concept': concept}
+            for concept in self._concepts(topic)
+        ]
+        scored.sort(key=lambda item: (item['score'], -len(item['title'])), reverse=True)
+        return scored[0]['concept'], [
+            {'title': item['title'], 'hook': item['hook'], 'angle': item['angle'], 'score': item['score']}
+            for item in scored
+        ]
+
+    def _scene(self, topic: str, concept: ConceptSpec, index: int, total: int) -> dict[str, Any]:
+        topic = self._topic_core(topic)
+        kws = self._keywords(topic)
+        keyword = kws[(index - 1) % len(kws)] if kws else topic.split()[0].lower()
+        camera_map = ['fast zoom in', 'pan and push', 'reaction zoom', 'snap push in', 'snap zoom out']
+        beat_map = ['hook', 'escalation', 'complication', 'twist', 'punchline']
+        title_map = ['Hook', 'Escalation', 'Complication', 'Twist', 'Punchline']
+
+        opening_lines = {
+            1: f'The stickman notices a huge problem around {keyword} before it gets worse.',
+            2: f'A fast fix seems smart, but every move around {keyword} makes things messier.',
+            3: f'The plan almost works, then one tiny mistake flips the whole scene.',
+            4: f'The stickman realizes the twist too late and has to improvise instantly.',
+            5: f'The final move backfires, and the whole joke lands in one clean punchline.',
         }
-        spec = beat_map.get(index, beat_map[5])
-
-        energy_words = ["fast", "huge", "tiny", "chaotic", "awkward", "surprise", "sudden"]
-        energy = energy_words[(index - 1) % len(energy_words)]
-        descriptions = {
-            1: f"The stickman spots a {energy} problem in {topic} and reacts before it gets worse.",
-            2: f"A quick fix around {keyword} makes everything more chaotic in the next beat.",
-            3: f"The plan almost works, but one small mistake turns {topic} into a bigger mess.",
-            4: f"The stickman finds the twist too late and has to improvise on the spot.",
-            5: f"The final move backfires, landing the punchline and resetting the whole scene.",
+        action_map = {
+            1: ['point at the problem', 'lean forward'],
+            2: ['panic', 'gesture wildly', 'step back'],
+            3: ['pause', 'look for a fix', 'nod quickly'],
+            4: ['freeze', 'look at camera', 'prepare a bad idea'],
+            5: ['shrug', 'look at camera', 'hold the final pose'],
+        }
+        mood_map = {
+            1: 'urgent hook',
+            2: 'comic escalation',
+            3: 'near miss',
+            4: 'twist reveal',
+            5: 'punchline payoff',
         }
 
         return {
-            "title": spec.title,
-            "description": descriptions.get(index, f"A fast-moving beat for {topic}.")
-            + f" Visual focus: {keyword}.",
-            "duration_seconds": spec.duration_seconds,
-            "characters": ["stickman"],
-            "actions": list(spec.actions),
-            "camera": spec.camera,
-            "beat": spec.beat,
-            "mood": "comedic chaos" if index >= 2 else "urgent hook",
-            "visual_focus": keyword,
+            'title': title_map[index - 1] if 1 <= index <= 5 else f'Beat {index}',
+            'description': opening_lines[index] + f' Visual focus: {keyword}.',
+            'duration_seconds': [5, 6, 7, 7, 6][index - 1] if 1 <= index <= 5 else 6,
+            'characters': ['stickman'],
+            'actions': action_map[index],
+            'camera': camera_map[index - 1],
+            'beat': beat_map[index - 1],
+            'mood': mood_map[index - 1],
+            'visual_focus': keyword,
+            'caption': concept.hook if index == 1 else opening_lines[index],
+            'sfx': ['whoosh', 'tap', 'stutter', 'record-scratch', 'impact'][index - 1],
+            'transition': ['smash cut', 'quick pan', 'reaction hold', 'snap zoom', 'freeze-frame'][index - 1],
         }
 
-    def _fallback_packet(self, topic: str, style: str) -> dict[str, Any]:
+    def _build_script(self, topic: str, concept: ConceptSpec, scenes: list[dict[str, Any]]) -> str:
+        parts = [concept.hook]
+        connectors = ['First', 'Then', 'Next', 'After that', 'Finally']
+        for idx, scene in enumerate(scenes, start=1):
+            desc = str(scene.get('description') or '').strip().rstrip('.')
+            parts.append(f'{connectors[idx - 1]}, {desc.lower()}')
+        parts.append(concept.ending)
+        parts.append(f'That keeps this {concept.angle} short quick and funny for {topic}.')
+        return ' '.join(parts)
+
+    def _normalize_packet(self, topic: str, packet: dict[str, Any]) -> dict[str, Any]:
         topic = self._topic_core(topic)
-        keywords = self._topic_keywords(topic)
-        lead_keyword = keywords[0] if keywords else topic.split()[0].lower()
-        hook = f"What happens when {topic} goes wrong before anyone can stop it?"
-        scenes = [self._make_scene(topic, index, 5) for index in range(1, 6)]
-        script = (
-            f"{hook} First, the stickman notices the problem around {lead_keyword}. "
-            f"Then every quick fix makes the situation louder, messier, and more chaotic. "
-            f"Next, the plan nearly works, but one tiny mistake flips everything upside down. "
-            f"After that, the stickman freezes for a beat, stares at the camera, and tries one last desperate move. "
-            f"Finally, the punchline lands when the last move backfires and turns the whole thing into a joke. "
-            f"That keeps this {style} short, sharp, visual, and easy to follow for {topic}."
-        )
-        return {
-            "topic": topic,
-            "style": style,
-            "title": f"{topic[:56].strip()}",
-            "hook": hook,
-            "script": script,
-            "scenes": scenes,
-            "estimated_duration_seconds": sum(scene["duration_seconds"] for scene in scenes),
-            "provider": "template",
-            "status": "generated_fallback",
-        }
+        normalized = dict(packet or {})
+        concept, ranked = self._pick_concept(topic)
+        normalized.setdefault('topic', topic)
+        normalized.setdefault('provider', 'template')
+        normalized.setdefault('status', 'generated_fallback')
+        normalized.setdefault('concept', concept.title)
+        normalized.setdefault('angle', concept.angle)
+        normalized.setdefault('hook', concept.hook)
+        normalized.setdefault('title', concept.title[:100])
 
-    def _compose_script(self, topic: str, hook: str, scenes: list[dict[str, Any]], style: str) -> str:
-        topic = self._topic_core(topic)
-        lead = hook.rstrip().rstrip(".")
-        if not lead.endswith("?"):
-            lead = f"{lead}?"
-
-        connectors = ["First", "Then", "Next", "After that", "Finally"]
-        parts = [lead]
-        for index, scene in enumerate(scenes[:5], start=1):
-            description = str(scene.get("description") or "").strip().rstrip(".")
-            if not description:
-                description = f"Scene {index} keeps the energy moving."
-            connector = connectors[min(index - 1, len(connectors) - 1)]
-            parts.append(f"{connector}, {description.lower()}")
-
-        closing = f"This {style} version keeps {topic} quick, clear, and funny, with a punchline that lands at the end."
-        parts.append(closing)
-        return " ".join(parts)
-
-    def _normalize_packet(self, topic: str, style: str, packet: dict[str, Any]) -> dict[str, Any]:
-        topic = self._topic_core(topic)
-        style = (style or "shorts").strip() or "shorts"
-        normalized: dict[str, Any] = dict(packet or {})
-
-        normalized.setdefault("topic", topic)
-        normalized.setdefault("style", style)
-        normalized.setdefault("provider", normalized.get("provider") or "template")
-        normalized.setdefault("status", normalized.get("status") or "generated")
-
-        title = str(normalized.get("title") or topic[:56]).strip() or "Stickman Studio update"
-        normalized["title"] = title[:100]
-
-        hook = str(normalized.get("hook") or "").strip()
-        if not hook:
-            hook = f"What happens when {topic} goes wrong before anyone can stop it?"
-        normalized["hook"] = hook
-
-        scenes_raw = normalized.get("scenes") or []
-        scenes: list[dict[str, Any]] = [dict(scene) for scene in scenes_raw if isinstance(scene, dict)]
-        if not scenes:
-            scenes = [self._make_scene(topic, index, 5) for index in range(1, 6)]
-        while len(scenes) < 5:
-            scenes.append(self._make_scene(topic, len(scenes) + 1, 5))
+        scenes = [dict(scene) for scene in normalized.get('scenes') or [] if isinstance(scene, dict)]
+        if len(scenes) < 5:
+            scenes = [self._scene(topic, concept, i, 5) for i in range(1, 6)]
+        else:
+            scenes = scenes[:5]
 
         for index, scene in enumerate(scenes, start=1):
-            template = self._make_scene(topic, index, len(scenes))
-            scene.setdefault("title", template["title"])
-            scene.setdefault("description", template["description"])
-            scene.setdefault("characters", template["characters"])
-            scene.setdefault("actions", template["actions"])
-            scene.setdefault("camera", template["camera"])
-            scene.setdefault("beat", template["beat"])
-            scene.setdefault("mood", template["mood"])
-            scene.setdefault("visual_focus", template["visual_focus"])
+            template = self._scene(topic, concept, index, 5)
+            scene.setdefault('title', template['title'])
+            scene.setdefault('description', template['description'])
+            scene.setdefault('duration_seconds', template['duration_seconds'])
+            scene.setdefault('characters', template['characters'])
+            scene.setdefault('actions', template['actions'])
+            scene.setdefault('camera', template['camera'])
+            scene.setdefault('beat', template['beat'])
+            scene.setdefault('mood', template['mood'])
+            scene.setdefault('visual_focus', template['visual_focus'])
+            scene.setdefault('caption', template['caption'])
+            scene.setdefault('sfx', template['sfx'])
+            scene.setdefault('transition', template['transition'])
             try:
-                duration = int(scene.get("duration_seconds") or 0)
+                duration = int(scene.get('duration_seconds') or 0)
             except (TypeError, ValueError):
                 duration = 0
-            scene["duration_seconds"] = max(4, min(8, duration or template["duration_seconds"]))
+            scene['duration_seconds'] = max(4, min(8, duration or template['duration_seconds']))
 
-        estimated = sum(int(scene.get("duration_seconds") or 0) for scene in scenes)
+        estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
         if estimated < 28:
-            target_per_scene = max(5, math.ceil(28 / len(scenes)))
+            bump = math.ceil((28 - estimated) / max(1, len(scenes)))
             for scene in scenes:
-                scene["duration_seconds"] = max(int(scene.get("duration_seconds") or 0), min(8, target_per_scene))
-            estimated = sum(int(scene.get("duration_seconds") or 0) for scene in scenes)
+                scene['duration_seconds'] = min(8, int(scene['duration_seconds']) + bump)
+            estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
         if estimated > 40:
             for scene in scenes:
-                scene["duration_seconds"] = max(4, min(7, int(scene.get("duration_seconds") or 0)))
-            estimated = sum(int(scene.get("duration_seconds") or 0) for scene in scenes)
+                scene['duration_seconds'] = max(4, int(scene['duration_seconds']) - 1)
+            estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
 
-        script = str(normalized.get("script") or "").strip()
-        if len(re.findall(r"\b\w+\b", script)) < 70:
-            script = self._compose_script(topic, hook, scenes, style)
-        normalized["script"] = script
-        normalized["scenes"] = scenes
-        normalized["estimated_duration_seconds"] = int(estimated)
+        script = str(normalized.get('script') or '').strip()
+        if len(re.findall(r'\b\w+\b', script)) < 55:
+            script = self._build_script(topic, concept, scenes)
+
+        normalized['scenes'] = scenes
+        normalized['script'] = script
+        normalized['estimated_duration_seconds'] = int(estimated)
+        normalized['ranked_concepts'] = ranked
         return normalized
 
-    def generate_script(self, topic: str, style: str = "shorts") -> dict[str, Any]:
-        topic = self._topic_core(topic)
-
-        api_key = os.getenv("OPENAI_API_KEY", "").strip()
-        if not api_key or OpenAI is None:
-            return self._fallback_packet(topic, style)
-
-        model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini"
-        schema = {
-            "type": "object",
-            "properties": {
-                "title": {"type": "string"},
-                "hook": {"type": "string"},
-                "script": {"type": "string"},
-                "estimated_duration_seconds": {"type": "integer"},
-                "scenes": {
-                    "type": "array",
-                    "minItems": 4,
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "title": {"type": "string"},
-                            "description": {"type": "string"},
-                            "duration_seconds": {"type": "integer", "minimum": 4, "maximum": 8},
-                            "characters": {"type": "array", "items": {"type": "string"}},
-                            "actions": {"type": "array", "items": {"type": "string"}},
-                            "camera": {"type": "string"},
-                        },
-                        "required": ["title", "description", "duration_seconds", "characters", "actions", "camera"],
-                        "additionalProperties": False,
-                    },
-                },
-            },
-            "required": ["title", "hook", "script", "estimated_duration_seconds", "scenes"],
-            "additionalProperties": False,
+    def _fallback_packet(self, topic: str) -> dict[str, Any]:
+        concept, ranked = self._pick_concept(topic)
+        scenes = [self._scene(topic, concept, i, 5) for i in range(1, 6)]
+        script = self._build_script(topic, concept, scenes)
+        return {
+            'topic': topic,
+            'style': 'shorts',
+            'title': concept.title,
+            'concept': concept.title,
+            'angle': concept.angle,
+            'hook': concept.hook,
+            'script': script,
+            'scenes': scenes,
+            'estimated_duration_seconds': sum(scene['duration_seconds'] for scene in scenes),
+            'provider': 'template',
+            'status': 'generated_fallback',
+            'ranked_concepts': ranked,
         }
 
-        prompt = (
-            "Write a family-friendly stickman YouTube Short. "
-            f"Topic: {topic}. Style: {style}. "
-            "Requirements: hook in the first 2 seconds, total runtime 28-40 seconds, "
-            "clear escalation, quick scene changes, and a memorable punchline ending. "
-            "Return only JSON that matches the schema."
-        )
-
-        try:
-            client = OpenAI(api_key=api_key)
-            response = client.responses.create(
-                model=model,
-                input=prompt,
-                text={
-                    "format": {
-                        "type": "json_schema",
-                        "name": "stickman_short_script",
-                        "schema": schema,
-                        "strict": True,
-                    }
-                },
-            )
-            packet = json.loads(response.output_text)
-            packet.setdefault("topic", topic)
-            packet.setdefault("style", style)
-            packet.setdefault("provider", "openai")
-            packet.setdefault("status", "generated")
-            if not packet.get("estimated_duration_seconds"):
-                packet["estimated_duration_seconds"] = sum(
-                    int(scene.get("duration_seconds") or 0) for scene in packet.get("scenes", [])
-                )
-            return self._normalize_packet(topic, style, packet)
-        except Exception as exc:  # pragma: no cover - external service fallback
-            fallback = self._fallback_packet(topic, style)
-            fallback["reason"] = "openai_generation_failed"
-            fallback["error"] = str(exc)[:300]
-            return self._normalize_packet(topic, style, fallback)
+    def generate_script(self, topic: str, style: str = 'shorts') -> dict[str, Any]:
+        topic = self._topic_core(topic)
+        packet = self._fallback_packet(topic)
+        packet['style'] = style or 'shorts'
+        return self._normalize_packet(topic, packet)
