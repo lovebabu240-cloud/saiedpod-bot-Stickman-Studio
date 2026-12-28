@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -381,7 +382,7 @@ class ProductionOrchestrator:
         # Fit scene holds to the actual Kokoro/eSpeak WAV duration. Preserve
         # every scene's 4–8 second bounds and keep a small ending hold.
         if speech_duration > 0:
-            target_duration = max(25, min(40, round(speech_duration + 0.35)))
+            target_duration = max(25, min(40, math.ceil(speech_duration + 0.25)))
             delta = int(target_duration - round(scene_duration))
             while delta != 0:
                 changed = False
