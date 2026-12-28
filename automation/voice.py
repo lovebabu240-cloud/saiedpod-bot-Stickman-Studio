@@ -50,24 +50,24 @@ class VoiceGenerator:
         self._kokoro = None
 
     def _sanitize_text(self, text: str) -> str:
-        cleaned = re.sub(r"\\s+", " ", (text or "").strip())
+        cleaned = re.sub(r"\s+", " ", (text or "").strip())
         if not cleaned:
             return ""
         cleaned = cleaned.replace("…", "...")
         cleaned = cleaned.replace("—", ", ")
         cleaned = cleaned.replace("–", ", ")
-        cleaned = re.sub(r"\\s+([,;:.!?])", r"\\1", cleaned)
-        cleaned = re.sub(r"([.!?])([A-Za-z])", r"\\1 \\2", cleaned)
-        cleaned = re.sub(r"\\b([A-Za-z])\\1{2,}\\b", r"\\1\\1", cleaned)
-        cleaned = re.sub(r"\\.{4,}", "...", cleaned)
+        cleaned = re.sub(r"\s+([,;:.!?])", r"\1", cleaned)
+        cleaned = re.sub(r"([.!?])([A-Za-z])", r"\1 \2", cleaned)
+        cleaned = re.sub(r"\b([A-Za-z])\1{2,}\b", r"\1\1", cleaned)
+        cleaned = re.sub(r"\.{4,}", "...", cleaned)
         return cleaned
 
     def _inject_pauses(self, text: str) -> str:
         if not text:
             return text
-        text = re.sub(r'([.!?])\\s+', r'\\1 <break time="300ms"/> ', text)
-        text = re.sub(r'([,;:])\\s+', r'\\1 <break time="130ms"/> ', text)
-        return re.sub(r"\\s{2,}", " ", text)
+        text = re.sub(r'([.!?])\s+', r'\1 <break time="300ms"/> ', text)
+        text = re.sub(r'([,;:])\s+', r'\1 <break time="130ms"/> ', text)
+        return re.sub(r"\s{2,}", " ", text)
 
     def _apply_variant(self, profile: VoiceProfile) -> VoiceProfile:
         if profile.variant == "energetic":
