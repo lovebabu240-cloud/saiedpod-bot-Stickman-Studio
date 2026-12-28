@@ -488,7 +488,7 @@ class ScriptGenerator:
             ),
         )
 
-        return (cleaning_robot, thought_printer, phone, electric_car)
+        return (cleaning_robot, thought_printer, phone, clone_machine, magic_eraser, smart_fridge, delivery_drone, electric_car)
 
     def _topic_core(self, topic: str) -> str:
         cleaned = re.sub(r"\s+", " ", (topic or "stickman studio update")).strip()
@@ -520,7 +520,8 @@ class ScriptGenerator:
                 selected = scored[0][1]
             else:
                 digest = hashlib.sha256(topic.lower().encode("utf-8")).digest()
-                selected = self._stories[int.from_bytes(digest[:4], "big") % 3]
+                daily_stories = self._stories[:-1]
+                selected = daily_stories[int.from_bytes(digest[:4], "big") % len(daily_stories)]
 
         ranking = []
         for score, story in sorted(
