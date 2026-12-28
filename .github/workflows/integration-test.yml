@@ -53,7 +53,7 @@ jobs:
           validation = report.get("validation") or {}
           scenes = report.get("scenes") or []
           script = report.get("script") or ""
-          story_arc = report.get("script_arc") or report.get("story_arc") or []
+          story_arc = report.get("story_arc") or []
 
           assert voice.get("status") == "generated", voice
           assert voice.get("engine") == "kokoro-onnx", voice
@@ -70,6 +70,7 @@ jobs:
           assert validation.get("concrete_action_count", 0) >= 4, validation
           assert 60 <= len(script.split()) <= 110, len(script.split())
           assert len(scenes) == 5, len(scenes)
+          assert story_arc == ["hook", "goal", "escalation", "twist", "punchline"], story_arc
           assert all(scene.get("narration") and scene.get("actions") for scene in scenes)
           assert report.get("concept") != "Daily Stickman Studio Update in 30 Seconds"
           print("Verified a concrete dialogue-led story, Kokoro voice, audible ducked music, and five scene SFX.")
