@@ -92,3 +92,28 @@ def test_cleaning_robot_punchline_draws_bin_and_recyclable_label(tmp_path):
         & (prop[:, :, 2] < 210)
     )
     assert int(green_pixels.sum()) > 100
+
+
+def test_recyclable_punchline_places_stickman_inside_the_bin(tmp_path):
+    from PIL import Image, ImageDraw
+
+    renderer = VideoRenderer(output_dir=tmp_path)
+    image = Image.new("RGBA", renderer.size, (0, 0, 0, 255))
+    draw = ImageDraw.Draw(image)
+
+    renderer._draw_stickman(
+        draw,
+        progress=0.5,
+        energy=0.7,
+        beat="punchline",
+        scene={"title": "Promotion to Trash"},
+    )
+
+    pixels = np.asarray(image)
+    bin_character = pixels[1325:1455, 275:385, :3]
+    outside_standing_area = pixels[1080:1550, 660:850, :3]
+    white_in_bin = np.all(bin_character > 220, axis=2)
+    white_outside = np.all(outside_standing_area > 220, axis=2)
+
+    assert int(white_in_bin.sum()) > 150
+    assert int(white_outside.sum()) == 0
