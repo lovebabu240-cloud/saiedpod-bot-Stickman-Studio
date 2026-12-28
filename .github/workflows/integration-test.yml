@@ -78,6 +78,7 @@ jobs:
           assert abs(actual_mix_duration - float(render.get("duration_seconds", 0))) < 0.05, actual_mix_duration
           sample_peak = float(np.max(np.abs(samples))) / 32768.0
           assert sample_peak <= 0.90, sample_peak
+          assert audio.get("master_gain", 0) >= 1.35, audio
           speech_end = float(timing["speech_duration_seconds"])
           early_start = int((speech_end + 0.10) * sample_rate)
           early_end = int(min(speech_end + 0.55, actual_mix_duration - 0.30) * sample_rate)
