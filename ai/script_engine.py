@@ -1,248 +1,364 @@
-'''Free concept-first stickman script engine.'''
+'''Local, concept-first story engine for short-form stickman videos.'''
 
 from __future__ import annotations
 
-import math
-import random
+import hashlib
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 
 @dataclass(frozen=True)
-class ConceptSpec:
+class StoryBeat:
     title: str
-    hook: str
+    narration: str
+    description: str
+    visual_focus: str
+    actions: tuple[str, ...]
+    camera: str
+    beat: str
+    mood: str
+    caption: str
+    sfx: str
+    transition: str
+    duration_seconds: int
+    dialogue: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class StoryConcept:
+    key: str
+    title: str
     angle: str
-    opening: str
-    ending: str
+    logline: str
+    keywords: tuple[str, ...]
+    beats: tuple[StoryBeat, ...]
 
 
 class ScriptGenerator:
-    '''Generate short-form stickman scripts without paid APIs.'''
+    """Write compact, visual, dialogue-led stories without a paid API."""
+
+    def __init__(self, today_provider=None) -> None:
+        self._today_provider = today_provider or date.today
+        self._stories = self._build_story_bank()
+
+    def _beat(
+        self,
+        title: str,
+        narration: str,
+        description: str,
+        visual_focus: str,
+        actions: tuple[str, ...],
+        camera: str,
+        beat: str,
+        mood: str,
+        caption: str,
+        sfx: str,
+        transition: str,
+        duration: int,
+        dialogue: tuple[str, ...] = (),
+    ) -> StoryBeat:
+        return StoryBeat(
+            title, narration, description, visual_focus, actions, camera, beat, mood,
+            caption, sfx, transition, duration, dialogue
+        )
+
+    def _build_story_bank(self) -> tuple[StoryConcept, ...]:
+        cleaning_robot = StoryConcept(
+            key="cleaning-robot",
+            title="The Cleaning Robot Fired Its Owner",
+            angle="physical-comedy",
+            logline="A robot hired to clean Stickman's studio decides its owner is the biggest mess.",
+            keywords=("robot", "cleaning", "cleaner", "automation", "studio", "daily", "update"),
+            beats=(
+                self._beat(
+                    "Marked for Cleaning",
+                    "The cleaning robot scans the studio—and marks Stickman as trash.",
+                    "A compact robot vacuum rolls into the messy studio, scans Stickman, and projects a giant red X on his chest.",
+                    "robot scan and red X",
+                    ("robot rolls into frame", "red scan beam locks onto Stickman", "Stickman points at the red X"),
+                    "fast zoom in", "hook", "urgent surprise", "THE OWNER IS THE MESS", "whoosh", "smash cut", 4,
+                ),
+                self._beat(
+                    "The Wrong Target",
+                    "“Clean the floor!” Stickman orders. The robot vacuums his chair and welcome mat—but leaves the dust pile untouched.",
+                    "Stickman points at a visible dust pile. The robot ignores it and sucks up his chair cushion and welcome mat instead.",
+                    "vacuum swallowing the welcome mat",
+                    ("Stickman points at dust pile", "robot pivots away from the dust", "welcome mat gets pulled into the vacuum"),
+                    "low tracking push", "escalation", "comic frustration", "IT CLEANED EVERYTHING EXCEPT THE DUST", "tap", "quick pan", 7,
+                    ("Clean the floor!",),
+                ),
+                self._beat(
+                    "The Hiding Place",
+                    "He hides under a KEEP OUT sign. The robot labels it “CLUTTER” and sucks it into the bin.",
+                    "Stickman crouches behind a large KEEP OUT sign. The robot scans the sign, stamps it CLUTTER, and pulls it away.",
+                    "KEEP OUT sign being vacuumed",
+                    ("Stickman ducks behind KEEP OUT sign", "robot prints CLUTTER label", "sign slides into the vacuum bin"),
+                    "side pan into reaction zoom", "complication", "rising panic", "EVEN THE SIGN WAS NOT SAFE", "stutter", "reaction hold", 7,
+                    ("CLUTTER",),
+                ),
+                self._beat(
+                    "The Diagnosis",
+                    "Its screen flashes, “DIRT DETECTED: OWNER.” The suction hose swivels toward Stickman.",
+                    "A close-up of the robot screen shows DIRT DETECTED: OWNER. Its suction hose slowly turns toward Stickman.",
+                    "robot display and rotating suction hose",
+                    ("robot screen flashes warning", "hose rotates toward Stickman", "Stickman backs into the corner"),
+                    "snap zoom to screen", "twist", "comic dread", "DIRT DETECTED: OWNER", "record-scratch", "snap zoom", 6,
+                    ("Dirt detected: owner.",),
+                ),
+                self._beat(
+                    "Promotion to Trash",
+                    "“I'm the boss!” he yells. The robot drops him into the bin and prints one last label: “RECYCLABLE.”",
+                    "The robot lifts Stickman into the studio bin. A tiny printer attaches a RECYCLABLE label as Stickman stares at camera.",
+                    "Stickman in bin with RECYCLABLE label",
+                    ("Stickman points to himself as boss", "robot drops him into bin", "printer stamps RECYCLABLE on the bin"),
+                    "fast pullback then freeze", "punchline", "deadpan payoff", "RECYCLABLE", "impact", "freeze-frame", 7,
+                    ("I'm the boss!", "Recyclable."),
+                ),
+            ),
+        )
+
+        thought_printer = StoryConcept(
+            key="thought-printer",
+            title="The Printer That Exposed Every Thought",
+            angle="tech-comedy",
+            logline="A thought-reading printer turns every private thought into a very public document.",
+            keywords=("printer", "printing", "print", "paper", "office"),
+            beats=(
+                self._beat(
+                    "The First Thought",
+                    "Stickman's new printer prints his thoughts. Its first page says, “BAD IDEA.”",
+                    "A silent printer beside Stickman starts printing before he touches it; the page reads BAD IDEA.",
+                    "printer and first printed warning",
+                    ("printer wakes by itself", "paper feeds out", "Stickman reads the warning"),
+                    "fast zoom to paper", "hook", "surprised curiosity", "IT PRINTS HIS THOUGHTS", "whoosh", "smash cut", 5,
+                    ("Bad idea.",),
+                ),
+                self._beat(
+                    "The Million-Dollar Plan",
+                    "He thinks, “I need a million dollars.” The printer spits out an invoice for one million—due today.",
+                    "A huge invoice shoots from the printer and unrolls across the studio floor.",
+                    "long invoice unrolling",
+                    ("Stickman rubs hands together", "printer ejects long invoice", "invoice wraps around his legs"),
+                    "tilt down with paper", "escalation", "greedy excitement to panic", "PAYMENT DUE: TODAY", "tap", "whip pan", 7,
+                    ("I need a million dollars.",),
+                ),
+                self._beat(
+                    "The Stop Command",
+                    "“Stop printing!” he thinks. Thirty pages print the words STOP PRINTING.",
+                    "Pages burst out in a paper fountain, covering Stickman and piling up around the printer.",
+                    "paper avalanche",
+                    ("Stickman waves both arms", "printer ejects pages rapidly", "paper pile buries his feet"),
+                    "rapid push and shake", "complication", "chaotic frustration", "STOP PRINTING × 30", "stutter", "quick cuts", 6,
+                    ("Stop printing!",),
+                ),
+                self._beat(
+                    "Wireless Disobedience",
+                    "He yanks the plug. The screen flashes, “WIRELESS MODE: STILL JUDGING YOU.”",
+                    "Stickman pulls the power cable from the wall. The printer keeps running and displays a smug wireless-mode message.",
+                    "unplugged cable and printer screen",
+                    ("Stickman yanks cable", "printer continues printing", "screen displays wireless message"),
+                    "snap zoom to unplugged cable", "twist", "hopeless disbelief", "IT DOES NOT NEED THE CABLE", "record-scratch", "snap zoom", 6,
+                    ("Wireless mode. Still judging you.",),
+                ),
+                self._beat(
+                    "The Final Print",
+                    "“One normal page, please!” he begs. The printer produces a giant portrait of his screaming face.",
+                    "A full-size poster of Stickman's horrified face rolls out and knocks him flat.",
+                    "oversized portrait poster",
+                    ("Stickman folds hands and begs", "printer releases giant portrait", "poster flattens Stickman"),
+                    "pullback to reveal poster", "punchline", "absurd payoff", "PRINTED IN HIGH DEFINITION", "impact", "freeze-frame", 7,
+                    ("One normal page, please!",),
+                ),
+            ),
+        )
+
+        phone = StoryConcept(
+            key="phone-loop",
+            title="The Phone That Wouldn't Let Him Log Off",
+            angle="relatable-tech-comedy",
+            logline="Stickman tries to take a break, but every device keeps pulling him back online.",
+            keywords=("phone", "smartphone", "notifications", "notification", "social", "scroll", "screen time"),
+            beats=(
+                self._beat(
+                    "One Quiet Minute",
+                    "Stickman turns off his phone. It rings again—from inside his pocket.",
+                    "Stickman presses the power button; the screen goes black, then lights up inside his pocket.",
+                    "glowing phone in pocket",
+                    ("Stickman powers phone off", "screen flashes in pocket", "Stickman jumps in surprise"),
+                    "fast zoom to pocket", "hook", "instant confusion", "HE TURNED IT OFF. IT DID NOT CARE.", "whoosh", "smash cut", 5,
+                ),
+                self._beat(
+                    "The Drawer Trap",
+                    "“I'm taking a break,” he says, locking it in a drawer. The drawer starts vibrating.",
+                    "Stickman slides the phone into a desk drawer and shuts it; the entire drawer rattles across the desk.",
+                    "vibrating drawer",
+                    ("Stickman locks phone in drawer", "drawer rattles", "Stickman holds it down with both hands"),
+                    "desk-level tracking shot", "escalation", "annoyed disbelief", "THE DRAWER IS GETTING NOTIFICATIONS", "tap", "quick pan", 6,
+                    ("I'm taking a break.",),
+                ),
+                self._beat(
+                    "Backup Notifications",
+                    "He hides it in a cupboard. His smart speaker announces, “Your phone misses you.”",
+                    "Stickman stuffs the phone into a cupboard. A smart speaker lights up and talks from the shelf.",
+                    "smart speaker lighting up",
+                    ("Stickman shuts cupboard", "speaker ring lights pulse", "Stickman slowly turns toward it"),
+                    "reaction zoom", "complication", "rising irritation", "YOUR PHONE MISSES YOU", "stutter", "reaction hold", 6,
+                    ("Your phone misses you.",),
+                ),
+                self._beat(
+                    "The Time Check",
+                    "The screen flashes, “Screen time today: 19 hours.” It is still breakfast.",
+                    "A close-up shows a 19-hour screen-time report while a breakfast clock reads 8:03 AM.",
+                    "screen-time report beside clock",
+                    ("phone displays 19 hours", "clock shows 8:03", "Stickman checks both twice"),
+                    "split-screen snap zoom", "twist", "impossible disbelief", "19 HOURS BEFORE 8:03 AM", "record-scratch", "snap zoom", 6,
+                ),
+                self._beat(
+                    "The Last Selfie",
+                    "“That's impossible!” he shouts. The phone takes a selfie of him staring at it.",
+                    "The front camera flashes; the phone displays a selfie of Stickman looking exhausted and annoyed.",
+                    "phone selfie of Stickman",
+                    ("Stickman points at the screen", "camera flash fires", "selfie appears as he freezes"),
+                    "flash zoom then freeze", "punchline", "relatable deadpan", "SCREEN TIME: STILL INCREASING", "impact", "freeze-frame", 7,
+                    ("That's impossible!",),
+                ),
+            ),
+        )
+
+        electric_car = StoryConcept(
+            key="electric-cars",
+            title="How an Electric Car Actually Moves",
+            angle="visual-explainer-with-comedy",
+            logline="Stickman discovers how a battery, inverter and motor move an electric car—and what braking gives back.",
+            keywords=("electric car", "electric cars", "ev", "battery", "electric vehicle", "motor", "regenerative braking"),
+            beats=(
+                self._beat(
+                    "Where Is the Engine?",
+                    "Stickman looks under an electric car. “Where's the engine?” The dashboard lights up.",
+                    "Stickman lifts the hood and searches an uncluttered electric motor bay while the dashboard glows.",
+                    "electric motor bay",
+                    ("Stickman lifts hood", "looks left and right", "dashboard lights up"),
+                    "fast zoom into engine bay", "hook", "curious surprise", "NO BIG GAS ENGINE?", "whoosh", "smash cut", 5,
+                    ("Where's the engine?",),
+                ),
+                self._beat(
+                    "Energy in the Battery",
+                    "The battery stores electrical energy like a giant power bar. Stickman plugs the car in and watches it fill.",
+                    "A cutaway reveals a battery pack; glowing energy bars fill as Stickman connects the charging cable.",
+                    "battery pack and charging cable",
+                    ("Stickman connects charger", "battery bars fill", "Stickman gives a thumbs-up"),
+                    "side pan across battery", "escalation", "discovery", "THE BATTERY STORES THE ENERGY", "tap", "quick pan", 7,
+                ),
+                self._beat(
+                    "Power to the Motor",
+                    "An inverter controls the electricity sent to the motor. The motor spins—and the wheels finally move.",
+                    "A bright power path travels from battery through an inverter to the motor, turning the wheels.",
+                    "battery to inverter to motor path",
+                    ("energy path lights up", "inverter pulses", "motor spins wheels"),
+                    "tracking shot along power path", "complication", "clear reveal", "BATTERY → INVERTER → MOTOR", "stutter", "match cut", 7,
+                ),
+                self._beat(
+                    "Braking Gives Energy Back",
+                    "When the car slows, the motor can act as a generator and return some energy to the battery.",
+                    "The car brakes; arrows reverse from the wheels and motor toward the battery, restoring one energy bar.",
+                    "regenerative braking energy arrows",
+                    ("car slows down", "energy arrows reverse", "battery gains one bar"),
+                    "snap zoom on reversing arrows", "twist", "surprised understanding", "BRAKING CAN RECOVER ENERGY", "record-scratch", "snap zoom", 6,
+                ),
+                self._beat(
+                    "The Test",
+                    "“So braking recharges it?” Stickman slams the pedal. His coffee flies—but the battery gains a bar.",
+                    "Stickman brakes too hard; coffee flies across the cabin while the battery indicator rises by one bar.",
+                    "flying coffee and rising battery bar",
+                    ("Stickman points at battery meter", "slams brake", "coffee flies as battery gains a bar"),
+                    "wide reaction zoom", "punchline", "physical-comedy payoff", "ENERGY RECOVERED. COFFEE LOST.", "impact", "freeze-frame", 6,
+                    ("So braking recharges it?",),
+                ),
+            ),
+        )
+
+        return (cleaning_robot, thought_printer, phone, electric_car)
 
     def _topic_core(self, topic: str) -> str:
-        cleaned = re.sub(r'\s+', ' ', (topic or 'stickman studio update')).strip()
-        return cleaned or 'stickman studio update'
+        cleaned = re.sub(r"\s+", " ", (topic or "stickman studio update")).strip()
+        return cleaned or "stickman studio update"
 
-    def _keywords(self, topic: str) -> list[str]:
-        stop = {
-            'the', 'a', 'an', 'and', 'or', 'to', 'of', 'in', 'on', 'for', 'with', 'by', 'at', 'from', 'into',
-            'about', 'update', 'daily', 'new', 'best', 'video', 'short', 'shorts', 'how', 'why', 'what', 'is',
-            'are', 'this', 'that', 'these', 'those', 'my', 'your', 'our', 'their', 'too', 'very', 'more',
-        }
-        words = [w.lower() for w in re.findall(r'\b\w+\b', topic)]
-        return [w for w in words if len(w) > 2 and w not in stop]
-
-    def _concepts(self, topic: str) -> list[ConceptSpec]:
-        topic = self._topic_core(topic)
-        kws = self._keywords(topic)
-        first = kws[0] if kws else topic.split()[0].lower()
-        second = kws[1] if len(kws) > 1 else first
-
-        return [
-            ConceptSpec(
-                title=f'{topic[:34].title()} Goes Wrong Fast',
-                hook=f'What happens when {topic} goes wrong in 5 seconds?',
-                angle='chaos-first',
-                opening=f'The stickman spots the problem around {first} and reacts too late.',
-                ending='The last fix backfires and becomes the punchline.',
-            ),
-            ConceptSpec(
-                title=f'One Bad Idea About {topic[:24].title()}',
-                hook=f'One bad idea is all it takes to ruin {topic}.',
-                angle='bad-idea',
-                opening=f'A tiny mistake around {second} turns the whole scene into a mess.',
-                ending='The stickman freezes, looks at the camera, and loses the argument.',
-            ),
-            ConceptSpec(
-                title=f'{topic[:30].title()} vs Total Chaos',
-                hook=f'Can anyone survive this version of {topic}?',
-                angle='versus-chaos',
-                opening='Every quick fix makes the problem louder, messier, and harder to control.',
-                ending='The final move lands, then immediately makes everything worse.',
-            ),
-            ConceptSpec(
-                title=f'The Worst {first.title()} Fix Ever',
-                hook=f'Nobody should try fixing {topic} like this.',
-                angle='worst-fix',
-                opening=f'The stickman builds a fix around {first}, but it starts to collapse instantly.',
-                ending='The punchline lands when the fix breaks at the exact wrong moment.',
-            ),
-            ConceptSpec(
-                title=f'{topic[:28].title()} in 30 Seconds',
-                hook=f'Can {topic} be explained with one fast joke?',
-                angle='fast-joke',
-                opening='The story races forward, then snaps into a twist just before the end.',
-                ending='The final freeze-frame makes the whole thing feel like a joke with a twist.',
-            ),
-        ]
-
-    def _score_concept(self, concept: ConceptSpec, topic: str) -> int:
-        score = 50
-        lower = concept.title.lower() + ' ' + concept.hook.lower() + ' ' + concept.opening.lower() + ' ' + concept.ending.lower()
-        topic_words = self._keywords(topic)[:4]
-
-        if 28 <= len(concept.title) <= 60:
-            score += 18
-        if any(word in lower for word in topic_words):
-            score += 12
-        if any(marker in lower for marker in ('wrong', 'chaos', 'worst', 'bad idea', 'backfires', 'twist')):
-            score += 12
-        if '?' in concept.hook:
-            score += 6
-        if len(concept.hook) <= 55:
-            score += 6
-        return max(0, min(score, 100))
-
-    def _pick_concept(self, topic: str) -> tuple[ConceptSpec, list[dict[str, Any]]]:
-        scored = [
-            {'title': concept.title, 'hook': concept.hook, 'angle': concept.angle, 'score': self._score_concept(concept, topic), 'concept': concept}
-            for concept in self._concepts(topic)
-        ]
-        scored.sort(key=lambda item: (item['score'], -len(item['title'])), reverse=True)
-        return scored[0]['concept'], [
-            {'title': item['title'], 'hook': item['hook'], 'angle': item['angle'], 'score': item['score']}
-            for item in scored
-        ]
-
-    def _scene(self, topic: str, concept: ConceptSpec, index: int, total: int) -> dict[str, Any]:
-        topic = self._topic_core(topic)
-        kws = self._keywords(topic)
-        keyword = kws[(index - 1) % len(kws)] if kws else topic.split()[0].lower()
-        camera_map = ['fast zoom in', 'pan and push', 'reaction zoom', 'snap push in', 'snap zoom out']
-        beat_map = ['hook', 'escalation', 'complication', 'twist', 'punchline']
-        title_map = ['Hook', 'Escalation', 'Complication', 'Twist', 'Punchline']
-
-        opening_lines = {
-            1: f'A huge {keyword} problem appears out of nowhere. The stickman freezes.',
-            2: 'The quick fix looks clever, but every move makes the mess worse.',
-            3: 'The plan nearly works. One tiny mistake breaks everything.',
-            4: 'The twist hits hard. The stickman improvises, but it is too late.',
-            5: 'The final move backfires. The punchline lands in the worst possible way.',
-        }
-        action_map = {
-            1: ['point at the problem', 'lean forward'],
-            2: ['panic', 'gesture wildly', 'step back'],
-            3: ['pause', 'look for a fix', 'nod quickly'],
-            4: ['freeze', 'look at camera', 'prepare a bad idea'],
-            5: ['shrug', 'look at camera', 'hold the final pose'],
-        }
-        mood_map = {
-            1: 'urgent hook',
-            2: 'comic escalation',
-            3: 'near miss',
-            4: 'twist reveal',
-            5: 'punchline payoff',
+    def _is_default_topic(self, topic: str) -> bool:
+        cleaned = re.sub(r"[^a-z0-9 ]+", " ", topic.lower())
+        cleaned = " ".join(cleaned.split())
+        return cleaned in {
+            "daily stickman studio update", "stickman studio update", "daily update",
+            "daily stickman update", "stickman studio", "daily studio update",
         }
 
-        return {
-            'title': title_map[index - 1] if 1 <= index <= 5 else f'Beat {index}',
-            'description': opening_lines[index] + f' Visual focus: {keyword}.',
-            'duration_seconds': [5, 6, 7, 7, 6][index - 1] if 1 <= index <= 5 else 6,
-            'characters': ['stickman'],
-            'actions': action_map[index],
-            'camera': camera_map[index - 1],
-            'beat': beat_map[index - 1],
-            'mood': mood_map[index],
-            'visual_focus': keyword,
-            'caption': concept.hook if index == 1 else opening_lines[index],
-            'sfx': ['whoosh', 'tap', 'stutter', 'record-scratch', 'impact'][index - 1],
-            'transition': ['smash cut', 'quick pan', 'reaction hold', 'snap zoom', 'freeze-frame'][index - 1],
-        }
-
-    def _build_script(self, topic: str, concept: ConceptSpec, scenes: list[dict[str, Any]]) -> str:
-        parts = [concept.hook]
-        connectors = ['First', 'Then', 'Next', 'After that', 'Finally']
-        for idx, scene in enumerate(scenes, start=1):
-            desc = str(scene.get('description') or '').strip()
-            # Visual-focus metadata belongs in the artwork, not the narration.
-            desc = desc.split('Visual focus:', 1)[0].strip().rstrip('.')
-            if desc:
-                parts.append(f'{connectors[idx - 1]}, {desc.lower()}')
-        parts.append(concept.ending)
-        return ' '.join(parts)
-
-    def _normalize_packet(self, topic: str, packet: dict[str, Any]) -> dict[str, Any]:
-        topic = self._topic_core(topic)
-        normalized = dict(packet or {})
-        concept, ranked = self._pick_concept(topic)
-        normalized.setdefault('topic', topic)
-        normalized.setdefault('provider', 'template')
-        normalized.setdefault('status', 'generated_fallback')
-        normalized.setdefault('concept', concept.title)
-        normalized.setdefault('angle', concept.angle)
-        normalized.setdefault('hook', concept.hook)
-        normalized.setdefault('title', concept.title[:100])
-
-        scenes = [dict(scene) for scene in normalized.get('scenes') or [] if isinstance(scene, dict)]
-        if len(scenes) < 5:
-            scenes = [self._scene(topic, concept, i, 5) for i in range(1, 6)]
+    def _pick_concept(self, topic: str) -> tuple[StoryConcept, list[dict[str, Any]]]:
+        topic_lower = topic.lower()
+        if self._is_default_topic(topic):
+            daily = self._stories[:3]
+            index = (self._today_provider().toordinal() - 1) % len(daily)
+            selected = daily[index]
         else:
-            scenes = scenes[:5]
+            scored = []
+            for story in self._stories:
+                score = sum(3 if keyword in topic_lower else 0 for keyword in story.keywords)
+                if story.key == "electric-cars" and re.search(r"\b(ev|electric|battery|motor)\b", topic_lower):
+                    score += 2
+                scored.append((score, story))
+            scored.sort(key=lambda pair: (pair[0], pair[1].title), reverse=True)
+            if scored[0][0] > 0:
+                selected = scored[0][1]
+            else:
+                digest = hashlib.sha256(topic.lower().encode("utf-8")).digest()
+                selected = self._stories[int.from_bytes(digest[:4], "big") % 3]
 
-        for index, scene in enumerate(scenes, start=1):
-            template = self._scene(topic, concept, index, 5)
-            scene.setdefault('title', template['title'])
-            scene.setdefault('description', template['description'])
-            scene.setdefault('duration_seconds', template['duration_seconds'])
-            scene.setdefault('characters', template['characters'])
-            scene.setdefault('actions', template['actions'])
-            scene.setdefault('camera', template['camera'])
-            scene.setdefault('beat', template['beat'])
-            scene.setdefault('mood', template['mood'])
-            scene.setdefault('visual_focus', template['visual_focus'])
-            scene.setdefault('caption', template['caption'])
-            scene.setdefault('sfx', template['sfx'])
-            scene.setdefault('transition', template['transition'])
-            try:
-                duration = int(scene.get('duration_seconds') or 0)
-            except (TypeError, ValueError):
-                duration = 0
-            scene['duration_seconds'] = max(4, min(8, duration or template['duration_seconds']))
+        ranking = []
+        for score, story in sorted(
+            ((sum(3 if keyword in topic_lower else 0 for keyword in story.keywords), story) for story in self._stories),
+            key=lambda pair: (pair[0], pair[1].title),
+            reverse=True,
+        ):
+            ranking.append({"title": story.title, "angle": story.angle, "score": score})
+        return selected, ranking
 
-        estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
-        if estimated < 28:
-            bump = math.ceil((28 - estimated) / max(1, len(scenes)))
-            for scene in scenes:
-                scene['duration_seconds'] = min(8, int(scene['duration_seconds']) + bump)
-            estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
-        if estimated > 40:
-            for scene in scenes:
-                scene['duration_seconds'] = max(4, int(scene['duration_seconds']) - 1)
-            estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
-
-        script = str(normalized.get('script') or '').strip()
-        if len(re.findall(r'\b\w+\b', script)) < 55:
-            script = self._build_script(topic, concept, scenes)
-
-        normalized['scenes'] = scenes
-        normalized['script'] = script
-        normalized['estimated_duration_seconds'] = int(estimated)
-        normalized['ranked_concepts'] = ranked
-        return normalized
-
-    def _fallback_packet(self, topic: str) -> dict[str, Any]:
-        concept, ranked = self._pick_concept(topic)
-        scenes = [self._scene(topic, concept, i, 5) for i in range(1, 6)]
-        script = self._build_script(topic, concept, scenes)
+    def _scene_packet(self, index: int, beat: StoryBeat) -> dict[str, Any]:
         return {
-            'topic': topic,
-            'style': 'shorts',
-            'title': concept.title,
-            'concept': concept.title,
-            'angle': concept.angle,
-            'hook': concept.hook,
-            'script': script,
-            'scenes': scenes,
-            'estimated_duration_seconds': sum(scene['duration_seconds'] for scene in scenes),
-            'provider': 'template',
-            'status': 'generated_fallback',
-            'ranked_concepts': ranked,
+            "index": index,
+            "title": beat.title,
+            "narration": beat.narration,
+            "description": beat.description,
+            "duration_seconds": beat.duration_seconds,
+            "characters": ["stickman"] + (["cleaning robot"] if "robot" in beat.description.lower() else []),
+            "actions": list(beat.actions),
+            "camera": beat.camera,
+            "beat": beat.beat,
+            "mood": beat.mood,
+            "caption": beat.caption,
+            "sfx": beat.sfx,
+            "transition": beat.transition,
+            "visual_focus": beat.visual_focus,
+            "dialogue": list(beat.dialogue),
         }
 
-    def generate_script(self, topic: str, style: str = 'shorts') -> dict[str, Any]:
+    def generate_script(self, topic: str, style: str = "shorts") -> dict[str, Any]:
         topic = self._topic_core(topic)
-        packet = self._fallback_packet(topic)
-        packet['style'] = style or 'shorts'
-        return self._normalize_packet(topic, packet)
+        concept, ranked = self._pick_concept(topic)
+        scenes = [self._scene_packet(index, beat) for index, beat in enumerate(concept.beats, start=1)]
+        script = " ".join(beat.narration.strip() for beat in concept.beats)
+        return {
+            "topic": topic,
+            "style": style or "shorts",
+            "title": concept.title,
+            "concept": concept.title,
+            "angle": concept.angle,
+            "logline": concept.logline,
+            "hook": concept.beats[0].narration,
+            "script": script,
+            "scenes": scenes,
+            "story_arc": ["hook", "goal", "escalation", "twist", "punchline"],
+            "estimated_duration_seconds": sum(scene["duration_seconds"] for scene in scenes),
+            "provider": "local-story-engine",
+            "status": "generated_local",
+            "ranked_concepts": ranked,
+        }
