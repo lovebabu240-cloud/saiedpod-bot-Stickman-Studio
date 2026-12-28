@@ -34,6 +34,11 @@ def test_procedural_music_and_scene_effects_are_real_wav_tracks(tmp_path):
     assert count == 2
     assert _wave_peak(music) > 0
     assert _wave_peak(sfx) > 0
+    with wave.open(str(music), "rb") as source:
+        rate = source.getframerate()
+        frames = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    final_music = frames[-int(0.25 * rate):].astype(np.float64)
+    assert float(np.sqrt(np.mean(final_music ** 2))) > 100.0
     with wave.open(str(music), "rb") as audio:
         assert audio.getframerate() == 48_000
         assert audio.getnframes() == 96_000
@@ -81,7 +86,7 @@ def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypa
     assert "duration=longest" in filter_complex
     assert "music_tail_raw" in filter_complex
     assert "if(gte(t,1.000),8,0)" in filter_complex
-    assert "volume=1.4,alimiter=limit=0.89:level=0:attack=5:release=100:latency=1" in filter_complex
+    assert "volume=1.4,alimiter=limit=0.82:level=0:attack=5:release=100:latency=1" in filter_complex
     assert "afade=t=in:st=1.000" in filter_complex
     assert "volume=8.0[bg]" in filter_complex
     assert "sidechaincompress=threshold=0.08:ratio=3" in filter_complex
