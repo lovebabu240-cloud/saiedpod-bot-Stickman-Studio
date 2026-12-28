@@ -195,16 +195,21 @@ class VoiceGenerator:
                 "labels it", "screen flashes", "screen reads", "prints",
                 "display flashes", "announces", "robot says", "machine says",
             )
-            stickman_cues = (
-                "stickman orders", "stickman says", "stickman yells",
-                "he orders", "he says", "he yells", "he shouts",
-                "he asks", "he begs", "he cries",
+            stickman_attribution = re.compile(
+                r"\\b(?:stickman|he)\\s+(?:orders|says|yells|shouts|asks|begs|cries)\\s*[,.:]?\\s*$",
+                flags=re.IGNORECASE,
+            )
+            stickman_after = re.compile(
+                r"^\\s*(?:stickman|he)\\s+(?:orders|says|yells|shouts|asks|begs|cries)\\b",
+                flags=re.IGNORECASE,
             )
 
-            if any(cue in before for cue in robot_cues):
-                speaker, selected_voice = "robot", robot_voice
-            elif any(cue in after for cue in stickman_cues):
+            if stickman_attribution.search(before):
                 speaker, selected_voice = "stickman", stickman_voice
+            elif stickman_after.search(after):
+                speaker, selected_voice = "stickman", stickman_voice
+            elif any(cue in before for cue in robot_cues):
+                speaker, selected_voice = "robot", robot_voice
             else:
                 speaker, selected_voice = "stickman", stickman_voice
 
