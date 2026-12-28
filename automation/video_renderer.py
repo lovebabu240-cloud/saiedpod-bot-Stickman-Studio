@@ -111,15 +111,16 @@ class VideoRenderer:
         pose = 1.0 + 0.04 * math.sin(progress * math.tau * 0.5) * energy
 
         center_x = int(width * 0.69 + 0.02 * sway + x_shift + shake * math.sin(progress * math.tau * 3.0))
-        head_y = int(height * 0.62 + 14 * bob + y_shift + shake * math.cos(progress * math.tau * 2.0))
-        head_r = int(44 * pose)
-        shoulder_y = head_y + int(78 * pose)
-        hip_y = head_y + int(258 * pose)
-        ground_y = int(height * 0.90 + y_shift * 0.2)
+        head_y = int(height * 0.60 + 10 * bob + y_shift + shake * math.cos(progress * math.tau * 2.0))
+        head_r = int(38 * pose)
+        shoulder_y = head_y + int(66 * pose)
+        hip_y = head_y + int(208 * pose)
+        # Keep the complete character inside the animation stage, above captions.
+        ground_y = int(height * 0.785 + y_shift * 0.15)
         stroke = (246, 246, 252, 255)
 
-        arm_swing = 22 + int(20 * energy * math.sin(progress * math.tau))
-        leg_swing = 18 + int(18 * energy * math.cos(progress * math.tau))
+        arm_swing = 16 + int(16 * energy * math.sin(progress * math.tau))
+        leg_swing = 12 + int(14 * energy * math.cos(progress * math.tau))
 
         draw.ellipse((center_x - head_r, head_y - head_r, center_x + head_r, head_y + head_r), outline=stroke, width=max(6, int(8 * pose)))
         draw.ellipse((center_x - 8, head_y - 9, center_x - 2, head_y - 3), fill=stroke)
@@ -175,43 +176,96 @@ class VideoRenderer:
         if current_index is None:
             return
 
-        start_index = max(0, current_index - 2)
-        end_index = min(len(captions), current_index + 3)
-        window = captions[start_index:end_index]
+        # Show only recent context through the active word.
+        start_index = max(0, current_index - 4)
+        window = captions[start_index : current_index + 1]
 
         box_left = 58
         box_top = height - 320
         box_right = width - 58
         box_bottom = height - 82
-        draw.rounded_rectangle((box_left, box_top, box_right, box_bottom), radius=34, fill=(0, 0, 0, 152), outline=(255, 255, 255, 42), width=2)
+        draw.rounded_rectangle(
+            (box_left, box_top, box_right, box_bottom),
+            radius=34,
+            fill=(0, 0, 0, 190),
+            outline=(255, 255, 255, 55),
+            width=2,
+        )
 
-        label_font = self._load_font(26)
-        word_font = self._load_font(52)
-        small_font = self._load_font(24)
+        label_font = self._load_font(24)
+        word_font = self._load_font(48)
         draw.text((box_left + 28, box_top + 18), "LIVE CAPTIONS", font=label_font, fill=(170, 195, 255, 255))
 
         x = box_left + 30
-        y = box_top + 86
-        line_height = 68
+        y = box_top + 82
+        line_height = 62
         max_x = box_right - 30
-
         for token_index, token in enumerate(window, start=start_index):
-            word = str(token.get("word", ""))
+            word = str(token.get("word", "")).strip()
             if not word:
                 continue
-            fill = (255, 220, 100, 255) if token_index == current_index else (245, 245, 245, 255)
             bbox = draw.textbbox((0, 0), word, font=word_font)
             word_width = bbox[2] - bbox[0]
             if x + word_width > max_x:
                 x = box_left + 30
                 y += line_height
-            if token_index == current_index:
-                draw.rounded_rectangle((x - 10, y - 6, x + word_width + 12, y + 58), radius=16, fill=(255, 220, 100, 68))
-            draw.text((x, y), word, font=word_font, fill=fill)
-            x += word_width + 24
+            if y + 54 > box_bottom - 12:
+                if token_index == current_index:
+                    x = box_left + 30
+                    y = box_top + 82
+                else:
+                    continue
 
-        current_word = str(captions[current_index].get("word", ""))
-        draw.text((box_left + 30, box_bottom - 42), current_word[:42], font=small_font, fill=(200, 210, 230, 255))
+            if token_index == current_index:
+                draw.rounded_rectangle(
+                    (x - 8, y - 5, x + word_width + 10, y + 54),
+                    radius=14,
+                    fill=(255, 220, 100, 235),
+                )
+                text_fill = (20, 22, 30, 255)
+            else:
+                text_fill = (245, 245, 248, 255)
+
+            draw.text((x, y), word, font=word_font, fill=text_fill)
+            x += word_width + 22
+
+    def _draw_scene_prop(self, draw: ImageDraw.ImageDraw, beat: str) -> None:
+        """Draw a beat-specific prop on the left side of the stage."""
+        accent = (255, 220, 100, 255)
+        draw.rounded_rectangle(
+            (160, 1165, 500, 1510),
+            radius=48,
+            fill=(18, 23, 37, 255),
+            outline=(130, 160, 230, 255),
+            width=4,
+        )
+        if beat == "hook":
+            draw.polygon([(330, 1205), (225, 1420), (435, 1420)], fill=(42, 52, 76, 255), outline=accent)
+            draw.line((330, 1270, 330, 1350), fill=(255, 240, 190, 255), width=18)
+            draw.ellipse((319, 1370, 341, 1392), fill=(255, 240, 190, 255))
+        elif beat == "escalation":
+            for x, top in ((245, 1300), (330, 1240), (415, 1185)):
+                draw.line((x, 1430, x, top + 42), fill=accent, width=15)
+                draw.polygon([(x - 30, top + 55), (x, top), (x + 30, top + 55)], fill=accent)
+        elif beat == "complication":
+            draw.ellipse((255, 1260, 405, 1410), outline=accent, width=18)
+            draw.ellipse((305, 1310, 355, 1360), fill=(130, 160, 230, 255))
+            for angle in range(0, 360, 45):
+                radians = math.radians(angle)
+                x1, y1 = 330 + int(72 * math.cos(radians)), 1335 + int(72 * math.sin(radians))
+                x2, y2 = 330 + int(105 * math.cos(radians)), 1335 + int(105 * math.sin(radians))
+                draw.line((x1, y1, x2, y2), fill=accent, width=14)
+        elif beat == "twist":
+            draw.text((265, 1175), "?", font=self._load_font(220), fill=accent)
+            draw.arc((230, 1230, 430, 1430), start=210, end=35, fill=(130, 160, 230, 255), width=12)
+        else:
+            points = []
+            for index in range(10):
+                angle = -math.pi / 2 + index * math.pi / 5
+                radius = 125 if index % 2 == 0 else 55
+                points.append((330 + int(radius * math.cos(angle)), 1335 + int(radius * math.sin(angle))))
+            draw.polygon(points, fill=accent, outline=(255, 242, 190, 255))
+            draw.ellipse((310, 1315, 350, 1355), fill=(35, 40, 58, 255))
 
     def _scene_to_frame(
         self,
@@ -235,18 +289,32 @@ class VideoRenderer:
 
         self._draw_background(image, draw, progress, energy, beat)
 
-        title_font = self._load_font(54)
+        title_font = self._load_font(42)
         body_font = self._load_font(34)
-        small_font = self._load_font(24)
-        label_font = self._load_font(28)
+        small_font = self._load_font(22)
+        label_font = self._load_font(25)
 
-        # top banner
+        # Top banner: wrap the full title and keep metadata outside the badge.
         scene_title = str(scene.get("title") or f"Scene {scene_index}")
-        draw.text((80, 68), title[:30], fill=(255, 255, 255, 255), font=title_font)
-        draw.text((80, 142), f"SCENE {scene_index:02d}/{scene_total:02d} · {camera}", fill=(155, 190, 255, 255), font=small_font)
+        title_lines = self._wrap_text(title, width=27)[:2]
+        for line_index, line in enumerate(title_lines):
+            draw.text((80, 48 + line_index * 48), line, fill=(255, 255, 255, 255), font=title_font)
+        draw.text(
+            (80, 156),
+            f"SCENE {scene_index:02d}/{scene_total:02d} · {camera}",
+            fill=(155, 190, 255, 255),
+            font=small_font,
+        )
         beat_label = beat.upper() if beat else "STORY"
-        draw.rounded_rectangle((826, 54, 1002, 142), radius=28, fill=(255, 220, 100, 52), outline=(255, 220, 100, 120), width=2)
-        draw.text((850, 80), beat_label[:12], fill=(255, 230, 130, 255), font=label_font)
+        draw.rounded_rectangle(
+            (826, 52, 1002, 132),
+            radius=26,
+            fill=(255, 220, 100, 52),
+            outline=(255, 220, 100, 120),
+            width=2,
+        )
+        draw.text((846, 78), beat_label[:12], fill=(255, 230, 130, 255), font=label_font)
+        draw.text((850, 158), f"{current_time:04.1f}s", fill=(200, 210, 230, 255), font=small_font)
         draw.text((80, 258), scene_title[:36], fill=(255, 220, 100, 255), font=body_font)
 
         y = 326
@@ -262,9 +330,13 @@ class VideoRenderer:
         # stage and glow
         stage_top = 1040
         draw.rounded_rectangle((54, stage_top, 1026, 1604), radius=56, fill=(12, 14, 20, 255), outline=(255, 255, 255, 18), width=2)
-        glow_shift = int(130 * math.sin(progress * math.tau * 0.85 * energy))
-        glow_x = int(540 + glow_shift)
-        draw.ellipse((glow_x - 240, 1228, glow_x + 240, 1692), fill=(62, 85, 140, int(36 + 28 * energy)))
+        actor_x = int(self.size[0] * 0.69 + x_shift)
+        actor_ground = int(self.size[1] * 0.785 + y_shift * 0.15)
+        draw.ellipse(
+            (actor_x - 118, actor_ground - 18, actor_x + 118, actor_ground + 18),
+            fill=(62, 85, 140, int(28 + 20 * energy)),
+        )
+        self._draw_scene_prop(draw, beat)
         draw.line((90, 1568, 990, 1568), fill=(255, 255, 255, 38), width=3)
 
         x_shift = 18 * math.sin(progress * math.tau * energy)
@@ -279,11 +351,14 @@ class VideoRenderer:
 
         # progress ribbon and timestamps
         ribbon_x = 82
-        ribbon_y = 1624
-        draw.rounded_rectangle((ribbon_x, ribbon_y, 1000, ribbon_y + 28), radius=14, fill=(255, 255, 255, 18))
-        draw.rounded_rectangle((ribbon_x, ribbon_y, ribbon_x + int(918 * progress), ribbon_y + 28), radius=14, fill=(255, 220, 100, 200))
-        draw.text((82, 1658), "FAST CUTS · MOTION · TWIST ENDING", fill=(160, 175, 205, 255), font=small_font)
-        draw.text((820, 70), f"{current_time:04.1f}s", fill=(200, 210, 230, 255), font=small_font)
+        ribbon_y = 1538
+        draw.rounded_rectangle((ribbon_x, ribbon_y, 1000, ribbon_y + 18), radius=9, fill=(255, 255, 255, 24))
+        draw.rounded_rectangle(
+            (ribbon_x, ribbon_y, ribbon_x + int(918 * progress), ribbon_y + 18),
+            radius=9,
+            fill=(255, 220, 100, 210),
+        )
+        draw.text((82, 1567), "SCENE PROGRESS", fill=(160, 175, 205, 255), font=small_font)
 
         self._draw_captions(draw, captions, current_time)
 
