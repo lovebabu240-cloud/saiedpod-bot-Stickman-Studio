@@ -426,6 +426,8 @@ class ProductionOrchestrator:
             'topic': topic,
             'concept': concept,
             'angle': angle,
+            'story_arc': script_packet.get('story_arc') or [],
+            'logline': script_packet.get('logline') or '',
             'title': title,
             'title_meta': title_meta,
             'description': description,
