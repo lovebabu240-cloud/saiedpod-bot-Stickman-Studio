@@ -246,10 +246,6 @@ class ScriptGenerator:
         packet = self._fallback_packet(topic)
         packet['style'] = style or 'shorts'
         return self._normalize_packet(topic, packet)
-, '', desc, flags=re.IGNORECASE).strip().rstrip('.')
-            parts.append(f'{connectors[idx - 1]}, {desc.lower()}')
-        parts.append(concept.ending)
-        return ' '.join(parts)
 
     def _normalize_packet(self, topic: str, packet: dict[str, Any]) -> dict[str, Any]:
         topic = self._topic_core(topic)
