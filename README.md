@@ -13,6 +13,9 @@ Automated stickman video production with MP4 rendering, offline narration, and Y
 
 **Current script engine note:** the repository now favors a richer built-in zero-cost script generator and better scene planning. It does not require an external paid LLM API.
 
+
+**Story writing:** the local story engine creates a specific five-beat arc (hook, goal, escalation, twist, punchline), writes short spoken dialogue, and gives every scene concrete actions and a visual focus. Generic daily topics rotate through a built-in idea bank; recognizable topics such as phones, printers and electric cars select a matching story. A strict validator rejects slow hooks, generic filler, weak dialogue and list-like scene transitions before narration starts.
+
 **Voice engine:** GitHub production and integration runs use the local Kokoro ONNX neural voice by default. The quantized model and voice pack are downloaded on first use, SHA-256 verified, and cached between GitHub Actions runs. No paid voice API or API key is used. If Kokoro cannot load or synthesize, the pipeline automatically falls back to local eSpeak NG.
 
 - `VOICE_ENGINE=kokoro` — prefer Kokoro and fall back to eSpeak if needed.
