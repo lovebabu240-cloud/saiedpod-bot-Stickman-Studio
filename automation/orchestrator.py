@@ -129,7 +129,16 @@ class ProductionOrchestrator:
             if concept_title and candidate == concept_title:
                 score = min(100, score + 35)
             scored.append({'title': candidate, 'score': score})
-        scored.sort(key=lambda item: (item['score'], len(item['title'])), reverse=True)
+        # The specific concept title is authoritative; never replace it with
+        # a longer, mechanically assembled topic/scene candidate.
+        scored.sort(
+            key=lambda item: (
+                item['title'] == concept_title if concept_title else False,
+                item['score'],
+                -len(item['title']),
+            ),
+            reverse=True,
+        )
         best = scored[0] if scored else {'title': self._build_title(topic, concept), 'score': 0}
         return best['title'][:100], {'best': best, 'candidates': scored}
 
