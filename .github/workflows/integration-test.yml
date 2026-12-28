@@ -57,6 +57,9 @@ jobs:
 
           assert voice.get("status") == "generated", voice
           assert voice.get("engine") == "kokoro-onnx", voice
+          assert voice.get("dialogue_voices", {}).get("stickman"), voice
+          assert voice.get("dialogue_voices", {}).get("robot"), voice
+          assert voice.get("speech_segments", 0) >= 5, voice
           assert audio.get("status") == "mixed", audio
           assert audio.get("music") == "original_procedural_bed", audio
           assert audio.get("sfx_count", 0) >= 5, audio
