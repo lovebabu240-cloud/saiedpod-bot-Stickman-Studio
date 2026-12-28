@@ -11,7 +11,7 @@ Automated stickman video production with MP4 rendering, offline narration, and Y
 5. Uploads the MP4 through the YouTube Data API using OAuth refresh-token credentials.
 6. Saves the MP4, narration, and JSON run report as a GitHub Actions artifact.
 
-**Current script engine note:** the repository currently uses its built-in template-based script generator (`AI_PROVIDER=mock`). It does not call an external LLM API yet.
+**Current script engine note:** the repository now favors a richer built-in zero-cost script generator and better scene planning. It does not require an external paid LLM API.
 
 ## GitHub setup
 
