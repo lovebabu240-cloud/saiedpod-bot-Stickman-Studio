@@ -203,11 +203,11 @@ class AudioDesigner:
 
             filter_complex = (
                 "[0:a]aresample=48000,volume=1.0[voice];"
-                "[1:a]aresample=48000,volume=0.70[bg];"
+                "[1:a]aresample=48000,volume=5.0[bg];"
                 "[2:a]aresample=48000,volume=0.80[sfx];"
                 "[voice]asplit=2[voiceout][sidechain];"
-                "[bg][sidechain]sidechaincompress=threshold=0.035:ratio=8:"
-                "attack=20:release=400[duckbg];"
+                "[bg][sidechain]sidechaincompress=threshold=0.08:ratio=3:"
+                "attack=25:release=350[duckbg];"
                 "[sfx][sidechain]sidechaincompress=threshold=0.035:ratio=5:"
                 "attack=5:release=180[ducksfx];"
                 "[voiceout][duckbg][ducksfx]amix=inputs=3:duration=first:"
@@ -248,6 +248,8 @@ class AudioDesigner:
                     "duration_seconds": duration,
                     "sample_rate": self.sample_rate,
                     "mix": "voice + sidechain-ducked music + scene-timed sfx",
+                    "music_gain": 5.0,
+                    "music_ducking": {"threshold": 0.08, "ratio": 3.0, "attack_ms": 25, "release_ms": 350},
                 }
             )
         except Exception as exc:
