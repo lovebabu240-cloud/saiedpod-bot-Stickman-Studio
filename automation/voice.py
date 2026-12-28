@@ -110,6 +110,7 @@ class VoiceGenerator:
 
         cmd = [
             executable,
+            '-m',
             '-v',
             profile.language,
             '-s',
