@@ -13,6 +13,15 @@ Automated stickman video production with MP4 rendering, offline narration, and Y
 
 **Current script engine note:** the repository now favors a richer built-in zero-cost script generator and better scene planning. It does not require an external paid LLM API.
 
+**Voice engine:** GitHub production and integration runs use the local Kokoro ONNX neural voice by default. The quantized model and voice pack are downloaded on first use, SHA-256 verified, and cached between GitHub Actions runs. No paid voice API or API key is used. If Kokoro cannot load or synthesize, the pipeline automatically falls back to local eSpeak NG.
+
+- `VOICE_ENGINE=kokoro` — prefer Kokoro and fall back to eSpeak if needed.
+- `VOICE_ENGINE=espeak` — force the lightweight fallback voice.
+- `KOKORO_VOICE=af_heart` — choose a supported Kokoro voice (default: `af_heart`).
+- `KOKORO_SPEED=1.06` — optional speech speed; accepted range is 0.80–1.20.
+
+The Kokoro ONNX wrapper is MIT-licensed and the model/voices are Apache-2.0. Its phonemizer/eSpeak dependencies are GPL-3.0; review those terms before redistributing a bundled build.
+
 ## GitHub setup
 
 Add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
