@@ -85,12 +85,25 @@ def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypa
     assert "asplit=3[voiceout][sidechain_bg][sidechain_sfx]" in filter_complex
     assert "amix=inputs=4" in filter_complex
     assert "duration=longest" in filter_complex
-    assert "music_tail_raw" in filter_complex
-    assert "if(gte(t,1.000),8,0)" in filter_complex
+    assert "music_tail_raw" not in filter_complex
     assert "volume=1.4,alimiter=limit=0.82:level=0:attack=5:release=100:latency=1" in filter_complex
     assert "afade=t=in:st=1.000" in filter_complex
     assert "volume=8.0[bg]" in filter_complex
     assert "sidechaincompress=threshold=0.08:ratio=3" in filter_complex
+
+    input_paths = [
+        Path(commands[0][index + 1])
+        for index, token in enumerate(commands[0][:-1])
+        if token == "-i"
+    ]
+    assert len(input_paths) == 4
+    tail_path = input_paths[3]
+    assert tail_path.is_file()
+    with wave.open(str(tail_path), "rb") as tail:
+        tail_rate = tail.getframerate()
+        tail_samples = np.frombuffer(tail.readframes(tail.getnframes()), dtype="<i2")
+    assert np.max(np.abs(tail_samples[:tail_rate])) == 0
+    assert float(np.sqrt(np.mean(tail_samples[tail_rate:].astype(np.float64) ** 2))) > 100.0
 
 
 def test_audio_mix_falls_back_to_voice_if_ffmpeg_fails(tmp_path, monkeypatch):
