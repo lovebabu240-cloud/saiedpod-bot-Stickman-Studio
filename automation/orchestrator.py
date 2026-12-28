@@ -376,6 +376,43 @@ class ProductionOrchestrator:
             max(0.0, float(scene.get('duration_seconds') or 0))
             for scene in scenes
         )
+        speech_duration = float(voice_packet.get('duration_seconds') or 0.0)
+
+        # Fit scene holds to the actual Kokoro/eSpeak WAV duration. Preserve
+        # every scene's 4–8 second bounds and keep a small ending hold.
+        if speech_duration > 0:
+            target_duration = max(25, min(40, round(speech_duration + 0.35)))
+            delta = int(target_duration - round(scene_duration))
+            while delta != 0:
+                changed = False
+                for scene in reversed(scenes):
+                    current = int(scene.get('duration_seconds') or 0)
+                    if delta > 0 and current < 8:
+                        scene['duration_seconds'] = current + 1
+                        delta -= 1
+                        changed = True
+                    elif delta < 0 and current > 4:
+                        scene['duration_seconds'] = current - 1
+                        delta += 1
+                        changed = True
+                    if delta == 0:
+                        break
+                if not changed:
+                    raise ValueError('Unable to fit scene durations to synthesized speech without breaking scene limits.')
+            scene_duration = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
+            script_packet['scenes'] = scenes
+            script_packet['estimated_duration_seconds'] = int(scene_duration)
+            packet_quality = self.quality_checker.check_script_packet(script_packet)
+            if not packet_quality.get('passed'):
+                raise ValueError(f"Adjusted script packet quality failed: {packet_quality.get('issues', [])}")
+
+        voice_timing = {
+            'speech_duration_seconds': round(speech_duration, 3),
+            'video_duration_seconds': round(scene_duration, 3),
+            'music_tail_seconds': round(max(0.0, scene_duration - speech_duration), 3),
+            'policy': 'scene_holds_fit_to_actual_wav',
+        }
+
         audio_design = self.audio_designer.mix(
             voice_path=voice_packet.get('audio_path'),
             scenes=scenes,
@@ -436,6 +473,7 @@ class ProductionOrchestrator:
             'scenes': scenes,
             'captions': caption_timeline,
             'voice': voice_packet,
+            'voice_timing': voice_timing,
             'audio_design': audio_design,
             'render': render_result,
             'upload': upload_result,
