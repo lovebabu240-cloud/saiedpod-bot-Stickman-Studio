@@ -10,7 +10,7 @@ from typing import Any
 class QualityChecker:
     """Checks generated AI assets before production use."""
 
-    def __init__(self, min_length: int = 180, max_length: int = 1800):
+    def __init__(self, min_length: int = 180, max_length: int = 2200):
         self.min_length = min_length
         self.max_length = max_length
 
@@ -43,11 +43,9 @@ class QualityChecker:
         word_count, unique_words, content_unique, most_common = self._word_stats(text)
         if word_count < 35:
             issues.append("too_few_words")
-        if word_count and unique_words / word_count < 0.45:
+        if word_count and unique_words / word_count < 0.40:
             issues.append("too_repetitive")
-        # Theme-heavy stickman scripts can legitimately repeat filler words.
-        # Only flag truly excessive repetition of content words.
-        if content_unique and most_common >= 10:
+        if content_unique and most_common >= 12:
             issues.append("overused_word")
 
         return {
@@ -94,7 +92,7 @@ class QualityChecker:
             except (TypeError, ValueError):
                 duration = 0
 
-            if duration < 2 or duration > 8:
+            if duration < 4 or duration > 8:
                 issues.append("bad_scene_duration")
                 break
 
