@@ -229,9 +229,37 @@ class VideoRenderer:
             draw.text((x, y), word, font=word_font, fill=text_fill)
             x += word_width + 22
 
-    def _draw_scene_prop(self, draw: ImageDraw.ImageDraw, beat: str) -> None:
-        """Draw a beat-specific prop on the left side of the stage."""
+    def _draw_vacuum_robot(self, draw: ImageDraw.ImageDraw, cx: int = 330, cy: int = 1390) -> None:
+        """Draw a clearly recognizable compact robot vacuum."""
+        body = (52, 70, 100, 255)
+        edge = (155, 185, 235, 255)
+        draw.ellipse((cx - 118, cy - 62, cx + 118, cy + 62), fill=body, outline=edge, width=8)
+        draw.ellipse((cx - 82, cy - 40, cx + 82, cy + 40), fill=(25, 34, 52, 255), outline=(90, 120, 170, 255), width=4)
+        draw.rounded_rectangle((cx - 35, cy - 20, cx + 35, cy + 20), radius=12, fill=(95, 175, 220, 255))
+        draw.ellipse((cx - 17, cy - 12, cx - 4, cy + 1), fill=(230, 245, 255, 255))
+        draw.ellipse((cx + 4, cy - 12, cx + 17, cy + 1), fill=(230, 245, 255, 255))
+        draw.ellipse((cx - 88, cy - 69, cx - 34, cy - 15), fill=(40, 52, 75, 255), outline=edge, width=4)
+        draw.ellipse((cx + 34, cy - 69, cx + 88, cy - 15), fill=(40, 52, 75, 255), outline=edge, width=4)
+        draw.line((cx - 95, cy + 44, cx - 120, cy + 70), fill=(255, 220, 100, 255), width=7)
+        draw.line((cx + 95, cy + 44, cx + 120, cy + 70), fill=(255, 220, 100, 255), width=7)
+
+    def _draw_scene_prop(self, draw: ImageDraw.ImageDraw, scene: dict) -> None:
+        """Render the actual story object/action, not only a generic beat icon."""
         accent = (255, 220, 100, 255)
+        text = " ".join(
+            str(scene.get(key) or "")
+            for key in ("title", "description", "visual_focus", "narration")
+        ).lower()
+        scene_title = str(scene.get("title") or "").lower()
+        robot_story = any(token in text for token in ("robot", "vacuum", "clutter", "recyclable", "owner"))
+        printer_story = any(token in text for token in ("printer", "print", "paper", "invoice"))
+        phone_story = any(token in text for token in ("phone", "notification", "screen time", "log off"))
+        clone_story = any(token in text for token in ("clone", "duplicate", "manager created"))
+        eraser_story = any(token in text for token in ("eraser", "erase", "shadow", "drawing"))
+        fridge_story = any(token in text for token in ("fridge", "refrigerator", "cake", "lettuce"))
+        drone_story = any(token in text for token in ("drone", "delivery", "package", "pizza"))
+        electric_story = any(token in text for token in ("electric car", "battery", "inverter", "motor", "braking"))
+
         draw.rounded_rectangle(
             (160, 1165, 500, 1510),
             radius=48,
@@ -239,6 +267,106 @@ class VideoRenderer:
             outline=(130, 160, 230, 255),
             width=4,
         )
+
+        if robot_story:
+            red = (255, 76, 92, 255)
+            if "marked for cleaning" in scene_title:
+                self._draw_vacuum_robot(draw, 320, 1390)
+                draw.line((380, 1334, 450, 1230), fill=red, width=8)
+                draw.ellipse((420, 1200, 476, 1256), outline=red, width=7)
+                draw.line((432, 1212, 464, 1244), fill=red, width=8)
+                draw.line((464, 1212, 432, 1244), fill=red, width=8)
+                draw.arc((205, 1200, 435, 1430), start=205, end=330, fill=(105, 190, 245, 255), width=6)
+                draw.text((215, 1190), "SCAN", font=self._load_font(25), fill=(170, 210, 245, 255))
+            elif "wrong target" in scene_title:
+                draw.rounded_rectangle((215, 1260, 440, 1322), radius=12, fill=(160, 120, 82, 255), outline=accent, width=4)
+                draw.line((215, 1290, 440, 1290), fill=(225, 190, 135, 255), width=4)
+                # Dirt pile remains untouched beside the robot.
+                for x, y, radius in ((235, 1404, 10), (260, 1388, 13), (284, 1407, 8), (250, 1422, 7)):
+                    draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=(180, 175, 160, 255))
+                self._draw_vacuum_robot(draw, 380, 1415)
+                draw.arc((255, 1320, 445, 1490), start=190, end=310, fill=(255, 220, 100, 255), width=7)
+            elif "hiding place" in scene_title:
+                draw.polygon([(220, 1215), (435, 1215), (435, 1360), (220, 1360)], fill=(170, 55, 62, 255), outline=(255, 210, 185, 255))
+                draw.text((245, 1262), "KEEP OUT", font=self._load_font(32), fill=(255, 255, 255, 255))
+                draw.line((235, 1230, 420, 1344), fill=(255, 225, 190, 255), width=7)
+                self._draw_vacuum_robot(draw, 335, 1450)
+            elif "diagnosis" in scene_title:
+                draw.rounded_rectangle((205, 1200, 455, 1370), radius=25, fill=(30, 45, 68, 255), outline=(110, 190, 240, 255), width=6)
+                draw.text((230, 1230), "DIRT DETECTED", font=self._load_font(24), fill=(160, 205, 245, 255))
+                draw.text((230, 1290), "OWNER", font=self._load_font(48), fill=red)
+                self._draw_vacuum_robot(draw, 330, 1445)
+                draw.line((385, 1410, 445, 1350), fill=(110, 190, 240, 255), width=9)
+            else:
+                # Punchline: the robot has put its owner in the trash.
+                draw.rounded_rectangle((215, 1260, 445, 1460), radius=18, fill=(43, 60, 78, 255), outline=(160, 190, 220, 255), width=6)
+                draw.polygon([(195, 1250), (465, 1250), (445, 1280), (215, 1280)], fill=(95, 120, 145, 255), outline=(190, 210, 230, 255))
+                draw.text((238, 1320), "RECYCLABLE", font=self._load_font(26), fill=(120, 225, 160, 255))
+                draw.arc((290, 1355, 370, 1435), start=20, end=310, fill=(120, 225, 160, 255), width=8)
+                self._draw_vacuum_robot(draw, 330, 1480)
+            return
+
+        if printer_story:
+            draw.rounded_rectangle((210, 1320, 450, 1450), radius=25, fill=(73, 87, 110, 255), outline=(175, 195, 225, 255), width=6)
+            draw.rectangle((245, 1220, 420, 1350), fill=(245, 245, 238, 255), outline=(90, 110, 145, 255), width=4)
+            for y in (1250, 1280, 1310):
+                draw.line((270, y, 390, y), fill=(75, 85, 105, 255), width=5)
+            draw.ellipse((390, 1390, 415, 1415), fill=(255, 100, 100, 255))
+            return
+
+        if phone_story:
+            draw.rounded_rectangle((255, 1195, 405, 1470), radius=28, fill=(12, 17, 28, 255), outline=(140, 175, 230, 255), width=7)
+            draw.rounded_rectangle((273, 1230, 387, 1415), radius=12, fill=(44, 83, 135, 255))
+            for y, label in ((1260, "PING"), (1320, "ALERT"), (1380, "19 HRS")):
+                draw.rounded_rectangle((282, y, 378, y+38), radius=10, fill=(245, 245, 250, 255))
+                draw.text((294, y+8), label, font=self._load_font(18), fill=(24, 35, 55, 255))
+            return
+
+        if clone_story:
+            for cx in (260, 390):
+                draw.ellipse((cx-48, 1210, cx+48, 1306), fill=(235, 235, 240, 255), outline=(125, 165, 220, 255), width=5)
+                draw.line((cx, 1306, cx, 1435), fill=(235, 235, 240, 255), width=10)
+                draw.line((cx, 1340, cx-45, 1385), fill=(235, 235, 240, 255), width=8)
+                draw.line((cx, 1340, cx+45, 1385), fill=(235, 235, 240, 255), width=8)
+            draw.text((235, 1450), "CLONE × 2", font=self._load_font(24), fill=accent)
+            return
+
+        if eraser_story:
+            draw.rounded_rectangle((225, 1270, 440, 1390), radius=22, fill=(238, 130, 165, 255), outline=(255, 215, 225, 255), width=5)
+            draw.line((250, 1300, 410, 1300), fill=(255, 205, 220, 255), width=7)
+            draw.line((280, 1410, 390, 1410), fill=(140, 160, 195, 255), width=6)
+            draw.line((325, 1395, 325, 1440), fill=(140, 160, 195, 255), width=6)
+            draw.text((235, 1195), "ERASE", font=self._load_font(30), fill=accent)
+            return
+
+        if fridge_story:
+            draw.rounded_rectangle((245, 1195, 415, 1470), radius=22, fill=(150, 185, 215, 255), outline=(220, 235, 250, 255), width=6)
+            draw.line((245, 1332, 415, 1332), fill=(70, 100, 130, 255), width=5)
+            draw.line((380, 1250, 380, 1300), fill=(45, 65, 85, 255), width=8)
+            draw.line((380, 1360, 380, 1420), fill=(45, 65, 85, 255), width=8)
+            draw.text((272, 1440), "LOCKED", font=self._load_font(22), fill=(150, 45, 55, 255))
+            return
+
+        if drone_story:
+            draw.line((245, 1275, 405, 1275), fill=(170, 190, 220, 255), width=12)
+            draw.line((325, 1210, 325, 1340), fill=(170, 190, 220, 255), width=12)
+            for cx, cy in ((245, 1210), (405, 1210), (245, 1340), (405, 1340)):
+                draw.ellipse((cx-34, cy-10, cx+34, cy+10), outline=(170, 190, 220, 255), width=5)
+            draw.rounded_rectangle((285, 1370, 365, 1460), radius=12, fill=(180, 125, 70, 255), outline=accent, width=4)
+            draw.text((300, 1400), "SHIP", font=self._load_font(20), fill=(30, 35, 40, 255))
+            return
+
+        if electric_story:
+            draw.rounded_rectangle((215, 1250, 445, 1435), radius=24, fill=(35, 75, 100, 255), outline=(105, 200, 225, 255), width=5)
+            for i in range(4):
+                left = 245 + i * 45
+                draw.rounded_rectangle((left, 1300, left+28, 1395), radius=7, fill=(100, 225, 155, 255))
+            draw.line((250, 1460, 410, 1460), fill=(105, 200, 225, 255), width=7)
+            draw.polygon([(400, 1445), (430, 1460), (400, 1475)], fill=(105, 200, 225, 255))
+            return
+
+        # Fallback for topics that do not have a dedicated visual kit yet.
+        beat = str(scene.get("beat") or "story").lower()
         if beat == "hook":
             draw.polygon([(330, 1205), (225, 1420), (435, 1420)], fill=(42, 52, 76, 255), outline=accent)
             draw.line((330, 1270, 330, 1350), fill=(255, 240, 190, 255), width=18)
@@ -342,7 +470,7 @@ class VideoRenderer:
             (actor_x - 118, actor_ground - 18, actor_x + 118, actor_ground + 18),
             fill=(62, 85, 140, int(28 + 20 * energy)),
         )
-        self._draw_scene_prop(draw, beat)
+        self._draw_scene_prop(draw, scene)
         draw.line((90, 1568, 990, 1568), fill=(255, 255, 255, 38), width=3)
 
         x_shift = 18 * math.sin(progress * math.tau * energy)
