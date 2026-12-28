@@ -183,6 +183,12 @@ class VoiceGenerator:
         self._write_float_wav(path, samples, sample_rate)
         return voice
 
+    def _wav_duration(self, path: Path) -> float:
+        """Return the actual WAV duration after synthesis/normalization."""
+        with wave.open(str(path), "rb") as audio:
+            rate = audio.getframerate()
+            return audio.getnframes() / float(rate) if rate else 0.0
+
     def _normalize_audio(self, path: Path) -> bool:
         ffmpeg = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
         if not ffmpeg:
@@ -272,6 +278,7 @@ class VoiceGenerator:
                 result["voice"] = voice
                 result["engine"] = "kokoro-onnx"
                 result["normalized"] = self._normalize_audio(path)
+                result["duration_seconds"] = round(self._wav_duration(path), 3)
                 result.update({"status": "generated", "audio_path": str(path)})
                 return result
             except Exception as exc:
@@ -289,5 +296,6 @@ class VoiceGenerator:
         result["engine"] = "espeak-ng"
         result["voice"] = profile.name
         result["normalized"] = self._normalize_audio(path)
+        result["duration_seconds"] = round(self._wav_duration(path), 3)
         result.update({"status": "generated", "audio_path": str(path)})
         return result
