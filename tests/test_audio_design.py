@@ -79,7 +79,7 @@ def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypa
     assert "sidechaincompress" in filter_complex
     assert "amix=inputs=3" in filter_complex
     assert "duration=longest" in filter_complex
-    assert "volume=5.0[bg]" in filter_complex
+    assert "volume=8.0[bg]" in filter_complex
     assert "sidechaincompress=threshold=0.08:ratio=3" in filter_complex
 
 
