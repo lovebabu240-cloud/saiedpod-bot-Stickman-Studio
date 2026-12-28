@@ -103,9 +103,10 @@ class AudioDesigner:
             noise = rng.standard_normal(end - start).astype(np.float32)
             music[start:end] += 0.0035 * np.exp(-local * 125.0) * noise
 
+        # Keep the source bed alive to the final sample. The mixer applies
+        # the only fade-out, after narration, so the music is not faded twice.
         fade_in = np.minimum(1.0, time / 0.8)
-        fade_out = np.minimum(1.0, np.maximum(0.0, (duration - time) / 1.1))
-        music *= fade_in * fade_out
+        music *= fade_in
         self._write_pcm(path, music)
 
     def _effect(self, kind: str, seed: int) -> np.ndarray:
@@ -232,7 +233,7 @@ class AudioDesigner:
                 "[voiceout][duckbg][ducksfx][music_tail]amix=inputs=4:duration=longest:"
                 "dropout_transition=0:normalize=0,"
                 f"apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},volume=1.4,"
-                "alimiter=limit=0.89:level=0:attack=5:release=100:latency=1,aresample=48000[aout]"
+                "alimiter=limit=0.82:level=0:attack=5:release=100:latency=1,aresample=48000[aout]"
             )
             command = [
                 ffmpeg,
