@@ -235,7 +235,12 @@ class ProductionOrchestrator:
             raise ValueError('Script generation returned empty content.')
 
         validation = self.validator.validate_script(script_text)
+        if not validation.get('valid'):
+            raise ValueError(f"Script story-quality validation failed: {validation.get('errors', [])}")
+
         quality = self.quality_checker.check_text(script_text)
+        if not quality.get('passed'):
+            raise ValueError(f"Script text quality failed: {quality.get('issues', [])}")
 
         scenes = script_packet.get('scenes') or self.scene_planner.plan(script_text)
         if not scenes:
