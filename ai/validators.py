@@ -30,6 +30,11 @@ _ACTION_VERBS = {
     "fly", "flies", "gain", "gains", "roll", "rolls", "project", "projects",
     "pull", "pulls", "connect", "connects", "fill", "fills", "move", "moves",
     "show", "shows", "press", "presses", "write", "writes", "flash", "flashes",
+    "hit", "hits", "appear", "appears", "make", "makes", "build", "builds",
+    "rub", "rubs", "wipe", "wipes", "disappear", "disappears", "vanish", "vanishes",
+    "wear", "wears", "reach", "reaches", "walk", "walks", "dispense", "dispenses",
+    "tag", "tags", "lift", "lifts", "land", "lands", "storm", "storms", "fire", "fires",
+    "climb", "climbs", "erase", "erases", "stomp", "stomps", "stare", "stares",
 }
 
 
