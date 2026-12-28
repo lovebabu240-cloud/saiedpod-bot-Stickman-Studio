@@ -6,61 +6,108 @@ import re
 from typing import Any
 
 
+_GENERIC_STORY_PATTERNS = (
+    r"\bone fast joke\b",
+    r"\bhuge .{0,30} problem appears out of nowhere\b",
+    r"\bquick fix looks clever\b",
+    r"\bone tiny mistake breaks everything\b",
+    r"\bthe twist hits hard\b",
+    r"\bworst possible way\b",
+    r"\bthe final freeze.frame\b",
+    r"\bfeel like a joke with a twist\b",
+)
+
+_ACTION_VERBS = {
+    "scan", "scans", "mark", "marks", "order", "orders", "vacuum", "vacuums",
+    "leave", "leaves", "hide", "hides", "label", "labels", "suck", "sucks",
+    "flash", "flashes", "swivel", "swivels", "drop", "drops", "print", "prints",
+    "yell", "yells", "think", "thinks", "spit", "spits", "eject", "ejects",
+    "wrap", "wraps", "yank", "yanks", "produce", "produces", "turn", "turns",
+    "ring", "rings", "lock", "locks", "vibrate", "vibrates", "announce", "announces",
+    "shout", "shouts", "take", "takes", "look", "looks", "light", "lights",
+    "store", "stores", "plug", "plugs", "control", "controls", "spin", "spins",
+    "slow", "slows", "return", "returns", "brake", "brakes", "slam", "slams",
+    "fly", "flies", "gain", "gains", "roll", "rolls", "project", "projects",
+    "pull", "pulls", "connect", "connects", "fill", "fills", "move", "moves",
+    "show", "shows", "press", "presses", "write", "writes", "flash", "flashes",
+}
+
+
 class AIValidator:
+    """Reject weak scripts before narration and rendering."""
+
     def validate_script(self, script: str) -> dict[str, Any]:
         errors: list[str] = []
         text = (script or "").strip()
-
         if not text:
-            errors.append("empty_script")
-            return {"valid": False, "errors": errors}
+            return {"valid": False, "errors": ["empty_script"], "word_count": 0, "sentence_count": 0}
 
-        words = re.findall(r"\b\w+\b", text)
-        # Short-form Stickman scripts are intentionally compact.
-        if len(words) < 20:
-            errors.append("script_too_short")
-        if len(words) > 180:
-            errors.append("script_too_long")
-
+        words = re.findall(r"\b[\w']+\b", text)
+        word_count = len(words)
         sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
-        if len(sentences) < 3:
-            errors.append("too_few_sentences")
 
-        if not any(token in text.lower() for token in ("?", "!", "suddenly", "but", "then", "wrong", "fail")):
-            errors.append("weak_hook_or_punchline")
+        if word_count < 60:
+            errors.append("script_too_short")
+        if word_count > 110:
+            errors.append("script_too_long")
+        if not 7 <= len(sentences) <= 12:
+            errors.append("shorts_sentence_count_out_of_range")
 
-        stop_words = {
-            "a", "an", "and", "the", "to", "of", "in", "on", "for", "with", "at", "by",
-            "is", "it", "he", "she", "they", "we", "you", "this", "that", "these", "those",
-            "then", "but", "so", "as", "from", "into", "out", "up", "down", "his", "her",
-            "their", "our", "your", "its", "be", "was", "were", "are", "am", "been",
-        }
-        content_words = [word.lower() for word in words if word.lower() not in stop_words]
-        unique_ratio = len(set(content_words)) / max(1, len(content_words))
-        if content_words and unique_ratio < 0.4:
+        first_sentence = sentences[0] if sentences else ""
+        hook_words = re.findall(r"\b[\w']+\b", first_sentence)
+        if len(hook_words) > 16:
+            errors.append("hook_too_slow")
+        if not any(word.lower().strip(".,!?;:") in _ACTION_VERBS for word in hook_words):
+            errors.append("hook_has_no_visual_action")
+
+        dialogue = re.findall(r'[“"]([^”"]+)[”"]', text)
+        if len(dialogue) < 2:
+            errors.append("not_enough_spoken_dialogue")
+
+        lower = text.lower()
+        if any(re.search(pattern, lower) for pattern in _GENERIC_STORY_PATTERNS):
+            errors.append("generic_story_filler")
+        if re.search(r"(?im)^\s*(?:first|then|next|after that|finally)\s*[,.:]", text):
+            errors.append("list_like_story_transitions")
+
+        action_count = sum(
+            1 for word in words
+            if word.lower().strip(".,!?;:") in _ACTION_VERBS
+        )
+        if action_count < 4:
+            errors.append("too_few_concrete_actions")
+
+        normalized_words = [word.lower() for word in words]
+        unique_ratio = len(set(normalized_words)) / max(1, len(normalized_words))
+        if unique_ratio < 0.48:
             errors.append("repetitive_script")
+        if len(set(sentence.lower() for sentence in sentences)) != len(sentences):
+            errors.append("repeated_sentence")
+
+        final_sentence = sentences[-1].lower() if sentences else ""
+        if any(re.search(pattern, final_sentence) for pattern in _GENERIC_STORY_PATTERNS):
+            errors.append("generic_ending")
 
         return {
             "valid": len(errors) == 0,
-            "errors": errors,
-            "word_count": len(words),
+            "errors": list(dict.fromkeys(errors)),
+            "word_count": word_count,
             "sentence_count": len(sentences),
+            "dialogue_count": len(dialogue),
+            "concrete_action_count": action_count,
+            "unique_word_ratio": round(unique_ratio, 3),
+            "hook_word_count": len(hook_words),
         }
 
     def validate_provider_response(self, response: dict[str, Any]):
         required = ["status", "provider"]
         missing = [key for key in required if key not in response]
-
-        return {
-            "valid": not missing,
-            "missing": missing,
-        }
+        return {"valid": not missing, "missing": missing}
 
     def validate_scene_packet(self, scenes: list[dict[str, Any]]) -> dict[str, Any]:
         errors: list[str] = []
         if not isinstance(scenes, list) or len(scenes) < 3:
-            errors.append("too_few_scenes")
-            return {"valid": False, "errors": errors}
+            return {"valid": False, "errors": ["too_few_scenes"]}
 
         for scene in scenes:
             if not scene.get("description"):
@@ -75,8 +122,8 @@ class AIValidator:
             if not scene.get("actions"):
                 errors.append("missing_scene_actions")
                 break
+            if not scene.get("narration"):
+                errors.append("missing_scene_narration")
+                break
 
-        return {
-            "valid": len(errors) == 0,
-            "errors": errors,
-        }
+        return {"valid": len(errors) == 0, "errors": errors}
