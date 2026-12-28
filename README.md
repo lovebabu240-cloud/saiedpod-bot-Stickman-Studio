@@ -22,6 +22,8 @@ Automated stickman video production with MP4 rendering, offline narration, and Y
 
 The Kokoro ONNX wrapper is MIT-licensed and the model/voices are Apache-2.0. Its phonemizer/eSpeak dependencies are GPL-3.0; review those terms before redistributing a bundled build.
 
+**Audio design:** each short gets an original locally generated music bed and scene-timed sound accents (whoosh, tap, stutter, scratch, impact). FFmpeg sidechain-ducks the music and effects under speech. No stock track or paid sound API is used. If mixing fails, the pipeline safely keeps the narration-only WAV.
+
 ## GitHub setup
 
 Add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
