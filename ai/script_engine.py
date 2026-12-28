@@ -115,11 +115,11 @@ class ScriptGenerator:
         title_map = ['Hook', 'Escalation', 'Complication', 'Twist', 'Punchline']
 
         opening_lines = {
-            1: f'The stickman notices a huge problem around {keyword} before it gets worse.',
-            2: f'A fast fix seems smart, but every move around {keyword} makes things messier.',
-            3: f'The plan almost works, then one tiny mistake flips the whole scene.',
-            4: f'The stickman realizes the twist too late and has to improvise instantly.',
-            5: f'The final move backfires, and the whole joke lands in one clean punchline.',
+            1: f'A huge {keyword} problem appears out of nowhere. The stickman freezes.',
+            2: 'The quick fix looks clever, but every move makes the mess worse.',
+            3: 'The plan nearly works. One tiny mistake breaks everything.',
+            4: 'The twist hits hard. The stickman improvises, but it is too late.',
+            5: 'The final move backfires. The punchline lands in the worst possible way.',
         }
         action_map = {
             1: ['point at the problem', 'lean forward'],
@@ -155,10 +155,96 @@ class ScriptGenerator:
         parts = [concept.hook]
         connectors = ['First', 'Then', 'Next', 'After that', 'Finally']
         for idx, scene in enumerate(scenes, start=1):
-            desc = str(scene.get('description') or '').strip().rstrip('.')
+            desc = str(scene.get('description') or '').strip()
+            # Visual-focus metadata is for the renderer, never for spoken narration.
+            desc = re.sub(r'\\s*Visual focus:.*
+
+    def _normalize_packet(self, topic: str, packet: dict[str, Any]) -> dict[str, Any]:
+        topic = self._topic_core(topic)
+        normalized = dict(packet or {})
+        concept, ranked = self._pick_concept(topic)
+        normalized.setdefault('topic', topic)
+        normalized.setdefault('provider', 'template')
+        normalized.setdefault('status', 'generated_fallback')
+        normalized.setdefault('concept', concept.title)
+        normalized.setdefault('angle', concept.angle)
+        normalized.setdefault('hook', concept.hook)
+        normalized.setdefault('title', concept.title[:100])
+
+        scenes = [dict(scene) for scene in normalized.get('scenes') or [] if isinstance(scene, dict)]
+        if len(scenes) < 5:
+            scenes = [self._scene(topic, concept, i, 5) for i in range(1, 6)]
+        else:
+            scenes = scenes[:5]
+
+        for index, scene in enumerate(scenes, start=1):
+            template = self._scene(topic, concept, index, 5)
+            scene.setdefault('title', template['title'])
+            scene.setdefault('description', template['description'])
+            scene.setdefault('duration_seconds', template['duration_seconds'])
+            scene.setdefault('characters', template['characters'])
+            scene.setdefault('actions', template['actions'])
+            scene.setdefault('camera', template['camera'])
+            scene.setdefault('beat', template['beat'])
+            scene.setdefault('mood', template['mood'])
+            scene.setdefault('visual_focus', template['visual_focus'])
+            scene.setdefault('caption', template['caption'])
+            scene.setdefault('sfx', template['sfx'])
+            scene.setdefault('transition', template['transition'])
+            try:
+                duration = int(scene.get('duration_seconds') or 0)
+            except (TypeError, ValueError):
+                duration = 0
+            scene['duration_seconds'] = max(4, min(8, duration or template['duration_seconds']))
+
+        estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
+        if estimated < 28:
+            bump = math.ceil((28 - estimated) / max(1, len(scenes)))
+            for scene in scenes:
+                scene['duration_seconds'] = min(8, int(scene['duration_seconds']) + bump)
+            estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
+        if estimated > 40:
+            for scene in scenes:
+                scene['duration_seconds'] = max(4, int(scene['duration_seconds']) - 1)
+            estimated = sum(int(scene.get('duration_seconds') or 0) for scene in scenes)
+
+        script = str(normalized.get('script') or '').strip()
+        if len(re.findall(r'\b\w+\b', script)) < 55:
+            script = self._build_script(topic, concept, scenes)
+
+        normalized['scenes'] = scenes
+        normalized['script'] = script
+        normalized['estimated_duration_seconds'] = int(estimated)
+        normalized['ranked_concepts'] = ranked
+        return normalized
+
+    def _fallback_packet(self, topic: str) -> dict[str, Any]:
+        concept, ranked = self._pick_concept(topic)
+        scenes = [self._scene(topic, concept, i, 5) for i in range(1, 6)]
+        script = self._build_script(topic, concept, scenes)
+        return {
+            'topic': topic,
+            'style': 'shorts',
+            'title': concept.title,
+            'concept': concept.title,
+            'angle': concept.angle,
+            'hook': concept.hook,
+            'script': script,
+            'scenes': scenes,
+            'estimated_duration_seconds': sum(scene['duration_seconds'] for scene in scenes),
+            'provider': 'template',
+            'status': 'generated_fallback',
+            'ranked_concepts': ranked,
+        }
+
+    def generate_script(self, topic: str, style: str = 'shorts') -> dict[str, Any]:
+        topic = self._topic_core(topic)
+        packet = self._fallback_packet(topic)
+        packet['style'] = style or 'shorts'
+        return self._normalize_packet(topic, packet)
+, '', desc, flags=re.IGNORECASE).strip().rstrip('.')
             parts.append(f'{connectors[idx - 1]}, {desc.lower()}')
         parts.append(concept.ending)
-        parts.append(f'That keeps this {concept.angle} short quick and funny for {topic}.')
         return ' '.join(parts)
 
     def _normalize_packet(self, topic: str, packet: dict[str, Any]) -> dict[str, Any]:
