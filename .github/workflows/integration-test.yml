@@ -10,6 +10,11 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
+    env:
+      VOICE_ENGINE: kokoro
+      KOKORO_VOICE: af_heart
+      KOKORO_LANG: en-us
+      KOKORO_CACHE_DIR: ~/.cache/stickman-studio/kokoro
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,6 +24,11 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements.txt
+      - name: Cache Kokoro neural voice model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/stickman-studio/kokoro
+          key: kokoro-onnx-int8-v1.0-voices-v1.0
       - name: Install eSpeak NG
         run: |
           sudo apt-get update
