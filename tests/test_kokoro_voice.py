@@ -40,6 +40,7 @@ def test_kokoro_generates_pcm_wav_without_external_tts(tmp_path, monkeypatch):
     assert result["status"] == "generated"
     assert result["engine"] == "kokoro-onnx"
     assert result["voice"] == "af_heart"
+    assert result["duration_seconds"] == 1.0
     assert output.is_file() and output.stat().st_size > 1000
     assert engine.calls[0]["lang"] == "en-us"
     assert engine.calls[0]["speed"] > 1.0
@@ -65,7 +66,11 @@ def test_kokoro_failure_falls_back_to_espeak(tmp_path, monkeypatch):
     def fake_run(command, **kwargs):
         commands.append(command)
         output = Path(command[command.index("-w") + 1])
-        output.write_bytes(b"mock-espeak-wave")
+        with wave.open(str(output), "wb") as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(48_000)
+            audio.writeframes(b"\\x00\\x00" * 4_800)
 
     monkeypatch.setattr(generator, "_load_kokoro", unavailable)
     monkeypatch.setattr("automation.voice.shutil.which", fake_which)
