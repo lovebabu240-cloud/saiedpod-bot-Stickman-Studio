@@ -102,9 +102,10 @@ jobs:
           print("Verified a concrete dialogue-led story, Kokoro voice, audible ducked music, and five scene SFX.")
           PY
       - name: Upload test render
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: stickman-studio-integration-render
           path: artifacts/
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 7
