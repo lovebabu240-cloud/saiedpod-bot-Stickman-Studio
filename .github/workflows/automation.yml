@@ -17,8 +17,8 @@ on:
           - unlisted
           - public
   schedule:
-    # 09:30 UTC = 15:00 India Standard Time (IST)
-    - cron: "30 9 * * *"
+    # 13:30 UTC = 19:00 India Standard Time (IST)
+    - cron: "30 13 * * *"
 
 permissions:
   contents: read
