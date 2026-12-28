@@ -206,10 +206,10 @@ class VoiceGenerator:
 
             if stickman_attribution.search(before):
                 speaker, selected_voice = "stickman", stickman_voice
-            elif stickman_after.search(after):
-                speaker, selected_voice = "stickman", stickman_voice
             elif any(cue in before for cue in robot_cues):
                 speaker, selected_voice = "robot", robot_voice
+            elif stickman_after.search(after):
+                speaker, selected_voice = "stickman", stickman_voice
             else:
                 speaker, selected_voice = "stickman", stickman_voice
 
