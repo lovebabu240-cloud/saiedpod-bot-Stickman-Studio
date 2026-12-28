@@ -56,11 +56,36 @@ def test_daily_story_bank_rotates_by_date():
 
 
 def test_explicit_topics_select_relevant_story_templates():
-    printer = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script("printer")
-    phone = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script("phone notifications")
+    generator = lambda topic: ScriptGenerator(
+        today_provider=lambda: date(2026, 12, 28)
+    ).generate_script(topic)
 
-    assert printer["concept"] == "The Printer That Exposed Every Thought"
-    assert phone["concept"] == "The Phone That Wouldn't Let Him Log Off"
+    expected = {
+        "printer": "The Printer That Exposed Every Thought",
+        "phone notifications": "The Phone That Wouldn't Let Him Log Off",
+        "clone machine": "The Clone Machine Hired a Manager",
+        "magic eraser": "The Eraser That Deleted Real Life",
+        "smart fridge": "The Smart Fridge Put Him on a Diet",
+        "pizza delivery drone": "The Drone Delivered the Wrong Package",
+    }
+    for topic, concept in expected.items():
+        packet = generator(topic)
+        assert packet["concept"] == concept
+        assert AIValidator().validate_script(packet["script"])["valid"] is True
+
+
+def test_daily_bank_has_seven_distinct_stories():
+    from datetime import timedelta
+
+    start = date(2026, 12, 28)
+    concepts = {
+        ScriptGenerator(today_provider=lambda day=day: day).generate_script(
+            "daily stickman studio update"
+        )["concept"]
+        for day in (start + timedelta(days=offset) for offset in range(7))
+    }
+
+    assert len(concepts) == 7
 
 
 def test_generic_filler_is_rejected_by_story_validator():
