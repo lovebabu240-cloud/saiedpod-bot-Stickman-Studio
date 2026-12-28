@@ -122,7 +122,7 @@ class AIValidator:
             if not scene.get("actions"):
                 errors.append("missing_scene_actions")
                 break
-            if not scene.get("narration"):
+            if not (scene.get("narration") or scene.get("description")):
                 errors.append("missing_scene_narration")
                 break
 
