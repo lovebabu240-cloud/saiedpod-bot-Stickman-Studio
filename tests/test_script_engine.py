@@ -33,6 +33,8 @@ def test_daily_default_topic_creates_a_specific_story_not_an_update_template():
 
     assert packet["topic"] == "stickman studio update"
     assert packet["concept"] == "The Cleaning Robot Fired Its Owner"
+    assert packet["script"].startswith("Stickman hires a cleaning robot.")
+    assert "ducks behind a KEEP OUT sign" in packet["script"]
     assert "DIRT DETECTED: OWNER" in packet["script"]
     assert "RECYCLABLE" in packet["script"]
     assert len(packet["scenes"]) == 5
