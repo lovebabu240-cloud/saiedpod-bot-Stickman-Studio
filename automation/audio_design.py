@@ -220,7 +220,7 @@ class AudioDesigner:
                 "[0:a]aresample=48000,volume=1.0[voice];"
                 "[1:a]aresample=48000,asplit=2[music_duck_raw][music_tail_raw];"
                 "[music_duck_raw]volume=8.0[bg];"
-                f"[music_tail_raw]volume=8.0:enable='gte(t,{speech_duration:.3f})',"
+                "[music_tail_raw]volume=8.0,"
                 f"afade=t=in:st={speech_duration:.3f}:d={fade_in_seconds:.3f},"
                 f"afade=t=out:st={fade_out_start:.3f}:d={fade_out_seconds:.3f}[music_tail];"
                 "[2:a]aresample=48000,volume=0.80[sfx];"
