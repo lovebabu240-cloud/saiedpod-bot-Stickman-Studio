@@ -144,7 +144,7 @@ class ScriptGenerator:
             'actions': action_map[index],
             'camera': camera_map[index - 1],
             'beat': beat_map[index - 1],
-            'mood': mood_map[index - 1],
+            'mood': mood_map[index],
             'visual_focus': keyword,
             'caption': concept.hook if index == 1 else opening_lines[index],
             'sfx': ['whoosh', 'tap', 'stutter', 'record-scratch', 'impact'][index - 1],
