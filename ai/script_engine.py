@@ -74,8 +74,8 @@ class ScriptGenerator:
             beats=(
                 self._beat(
                     "Marked for Cleaning",
-                    "The cleaning robot scans the studio—and marks Stickman as trash.",
-                    "A compact robot vacuum rolls into the messy studio, scans Stickman, and projects a giant red X on his chest.",
+                    "Stickman hires a cleaning robot. It scans him—and tags him as trash.",
+                    "Stickman activates a compact robot vacuum in his messy studio. It scans him and projects a giant red X on his chest.",
                     "robot scan and red X",
                     ("robot rolls into frame", "red scan beam locks onto Stickman", "Stickman points at the red X"),
                     "fast zoom in", "hook", "urgent surprise", "THE OWNER IS THE MESS", "whoosh", "smash cut", 4,
@@ -91,7 +91,7 @@ class ScriptGenerator:
                 ),
                 self._beat(
                     "The Hiding Place",
-                    "He hides under a KEEP OUT sign. The robot labels it “CLUTTER” and sucks it into the bin.",
+                    "He ducks behind a KEEP OUT sign. The robot labels it “CLUTTER” and sucks it into the bin.",
                     "Stickman crouches behind a large KEEP OUT sign. The robot scans the sign, stamps it CLUTTER, and pulls it away.",
                     "KEEP OUT sign being vacuumed",
                     ("Stickman ducks behind KEEP OUT sign", "robot prints CLUTTER label", "sign slides into the vacuum bin"),
