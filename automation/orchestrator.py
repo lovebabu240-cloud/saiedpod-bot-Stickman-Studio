@@ -1,4 +1,4 @@
-"""Production orchestration for Stickman Studio."""
+'''Production orchestration for Stickman Studio.'''
 
 from __future__ import annotations
 
@@ -18,57 +18,62 @@ from automation.youtube_uploader import YouTubeUploader
 
 
 class ProductionOrchestrator:
-    """End-to-end content pipeline: script, validation, narration, render, and upload."""
+    '''End-to-end content pipeline: script, validation, narration, render, and upload.'''
 
-    def __init__(self, output_dir: str | Path = "artifacts") -> None:
+    def __init__(self, output_dir: str | Path = 'artifacts') -> None:
         self.output_dir = Path(output_dir)
         self.script_generator = ScriptGenerator()
         self.scene_planner = ScenePlanner()
         self.voice_generator = VoiceGenerator()
         self.quality_checker = QualityChecker()
         self.validator = AIValidator()
-        self.renderer = VideoRenderer(output_dir=self.output_dir / "videos")
+        self.renderer = VideoRenderer(output_dir=self.output_dir / 'videos')
         self.uploader = YouTubeUploader()
 
-    def _build_title(self, topic: str) -> str:
-        return f"Stickman Studio: {topic[:70].strip()}".strip()[:100]
+    def _build_title(self, topic: str, concept: str | None = None) -> str:
+        base = (concept or topic or 'Stickman Studio').strip()
+        return f'Stickman Studio: {base[:70]}'.strip()[:100]
 
-    def _build_description(self, topic: str, script: str, scene_count: int) -> str:
-        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    def _build_description(self, topic: str, script: str, scene_count: int, concept: str | None = None, angle: str | None = None) -> str:
+        timestamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
         return (
-            f"Automated Stickman Studio video about {topic}.\n\n"
-            f"Scenes: {scene_count}\n"
-            f"Generated: {timestamp}\n\n"
-            f"Script:\n{script[:1500]}\n\n"
-            "#StickmanStudio #Animation #Shorts"
+            f'Automated Stickman Studio video about {topic}.\n\n'
+            f'Concept: {concept or topic}\n'
+            f'Angle: {angle or "shorts"}\n'
+            f'Scenes: {scene_count}\n'
+            f'Generated: {timestamp}\n\n'
+            f'Script:\n{script[:1500]}\n\n'
+            '#StickmanStudio #Animation #Shorts'
         )
 
     def _build_tags(self, topic: str) -> list[str]:
-        base_tags = ["stickman studio", "animation", "youtube shorts"]
-        topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
+        base_tags = ['stickman studio', 'animation', 'youtube shorts']
+        topic_tags = [tag.strip().lower() for tag in topic.replace('/', ' ').split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
-    def _title_candidates(self, topic: str, script: str, scenes: list[dict[str, Any]]) -> list[str]:
+    def _title_candidates(self, topic: str, script: str, scenes: list[dict[str, Any]], concept: str | None = None) -> list[str]:
         topic = topic.strip()
-        first_scene = str((scenes[0] or {}).get("title") or "Hook") if scenes else "Hook"
-        punch_scene = str((scenes[-1] or {}).get("title") or "Punchline") if scenes else "Punchline"
-        lead_word = re.findall(r"\b\w+\b", script or topic)
-        lead = lead_word[0].title() if lead_word else "Stickman"
+        first_scene = str((scenes[0] or {}).get('title') or 'Hook') if scenes else 'Hook'
+        punch_scene = str((scenes[-1] or {}).get('title') or 'Punchline') if scenes else 'Punchline'
+        lead_word = re.findall(r'\b\w+\b', script or topic)
+        lead = lead_word[0].title() if lead_word else 'Stickman'
+        concept_text = (concept or topic).strip()
 
         candidates = [
-            f"{lead} Goes Wrong Fast",
-            f"{topic[:42].strip() or 'Stickman Chaos'} - {first_scene}",
-            f"{lead}: One Button, Total Chaos",
-            f"{topic[:48].strip() or 'Stickman Studio'} | {punch_scene}",
-            f"{lead} vs. The Worst Idea Ever",
+            f'{concept_text[:48]}',
+            f'{lead} Goes Wrong Fast',
+            f'{topic[:42].strip() or "Stickman Chaos"} - {first_scene}',
+            f'{lead}: One Button, Total Chaos',
+            f'{concept_text[:36]} | {punch_scene}',
+            f'{lead} vs. The Worst Idea Ever',
         ]
         return [candidate.strip()[:100] for candidate in candidates if candidate.strip()]
 
     def _score_title(self, title: str, topic: str, script: str) -> int:
         score = 50
         lowered = title.lower()
-        topic_terms = [term.lower() for term in re.findall(r"\b\w+\b", topic)[:6]]
-        script_terms = [term.lower() for term in re.findall(r"\b\w+\b", script)[:12]]
+        topic_terms = [term.lower() for term in re.findall(r'\b\w+\b', topic)[:6]]
+        script_terms = [term.lower() for term in re.findall(r'\b\w+\b', script)[:12]]
 
         if 35 <= len(title) <= 65:
             score += 20
@@ -81,27 +86,27 @@ class ProductionOrchestrator:
             score += 15
         if any(term in lowered for term in script_terms[:5]):
             score += 8
-        if any(marker in lowered for marker in ("wrong", "chaos", "fails", "fail", "worst", "unexpected")):
+        if any(marker in lowered for marker in ('wrong', 'chaos', 'fails', 'fail', 'worst', 'unexpected', 'bad idea')):
             score += 10
-        if any(marker in lowered for marker in ("how", "guide", "tutorial", "step")):
+        if any(marker in lowered for marker in ('how', 'guide', 'tutorial', 'step')):
             score -= 8
 
-        if title.count(":") or title.count("-") or title.count("|"):
+        if title.count(':') or title.count('-') or title.count('|'):
             score += 4
-        if title.endswith("!"):
+        if title.endswith('!'):
             score += 2
 
         return max(0, min(score, 100))
 
-    def _select_title(self, topic: str, script: str, scenes: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
-        candidates = self._title_candidates(topic, script, scenes)
+    def _select_title(self, topic: str, script: str, scenes: list[dict[str, Any]], concept: str | None = None) -> tuple[str, dict[str, Any]]:
+        candidates = self._title_candidates(topic, script, scenes, concept=concept)
         scored = [
-            {"title": candidate, "score": self._score_title(candidate, topic, script)}
+            {'title': candidate, 'score': self._score_title(candidate, topic, script)}
             for candidate in candidates
         ]
-        scored.sort(key=lambda item: (item["score"], len(item["title"])), reverse=True)
-        best = scored[0] if scored else {"title": self._build_title(topic), "score": 0}
-        return best["title"][:100], {"best": best, "candidates": scored}
+        scored.sort(key=lambda item: (item['score'], len(item['title'])), reverse=True)
+        best = scored[0] if scored else {'title': self._build_title(topic, concept), 'score': 0}
+        return best['title'][:100], {'best': best, 'candidates': scored}
 
     def _estimate_word_duration(self, words: list[str], scene_duration: float) -> list[float]:
         if not words:
@@ -109,9 +114,9 @@ class ProductionOrchestrator:
         weights: list[float] = []
         for word in words:
             weight = 1.0
-            if re.search(r"[.!?]$", word):
+            if re.search(r'[.!?]$', word):
                 weight += 0.8
-            elif re.search(r"[,;:]$", word):
+            elif re.search(r'[,;:]$', word):
                 weight += 0.35
             if len(word) > 8:
                 weight += 0.15
@@ -121,15 +126,15 @@ class ProductionOrchestrator:
         return [scene_duration * (weight / total_weight) for weight in weights]
 
     def _build_caption_timeline(self, script: str, scenes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        words = re.findall(r"\S+", (script or "").strip())
+        words = re.findall(r'\S+', (script or '').strip())
         if not words:
             return []
 
-        scene_list = scenes or [{"duration_seconds": max(8.0, len(words) / 2.5)}]
+        scene_list = scenes or [{'duration_seconds': max(8.0, len(words) / 2.5)}]
         durations: list[float] = []
         for scene in scene_list:
             try:
-                durations.append(max(1.0, float(scene.get("duration_seconds") or 0)))
+                durations.append(max(1.0, float(scene.get('duration_seconds') or 0)))
             except (TypeError, ValueError):
                 durations.append(1.0)
 
@@ -157,96 +162,93 @@ class ProductionOrchestrator:
             remaining_duration = max(0.0, remaining_duration - scene_duration)
 
             timings = self._estimate_word_duration(scene_words, scene_duration)
-            current = timeline[-1]["end"] if timeline else 0.0
+            current = timeline[-1]['end'] if timeline else 0.0
             for word, word_duration in zip(scene_words, timings):
                 start = current
                 end = current + max(0.08, word_duration)
-                timeline.append(
-                    {
-                        "word": word,
-                        "start": round(start, 3),
-                        "end": round(end, 3),
-                        "scene": scene_index,
-                    }
-                )
+                timeline.append({'word': word, 'start': round(start, 3), 'end': round(end, 3), 'scene': scene_index})
                 current = end
 
         if timeline:
-            total = timeline[-1]["end"]
+            total = timeline[-1]['end']
             if total > 0 and total_duration > 0:
                 scale = total_duration / total
                 for item in timeline:
-                    item["start"] = round(item["start"] * scale, 3)
-                    item["end"] = round(item["end"] * scale, 3)
+                    item['start'] = round(item['start'] * scale, 3)
+                    item['end'] = round(item['end'] * scale, 3)
         return timeline
 
     def _scene_quality(self, scenes: list[dict[str, Any]]) -> dict[str, Any]:
         issues: list[str] = []
         scene_packet_check = self.validator.validate_scene_packet(scenes)
-        if not scene_packet_check["valid"]:
-            issues.extend(scene_packet_check["errors"])
+        if not scene_packet_check['valid']:
+            issues.extend(scene_packet_check['errors'])
 
         for scene in scenes or []:
             try:
-                duration = float(scene.get("duration_seconds") or 0)
+                duration = float(scene.get('duration_seconds') or 0)
             except (TypeError, ValueError):
                 duration = 0.0
             if duration < 2 or duration > 8:
-                issues.append("scene_duration_out_of_range")
-            if not scene.get("camera"):
-                issues.append("missing_camera")
-            if not scene.get("actions"):
-                issues.append("missing_actions")
-        return {
-            "passed": not issues,
-            "issues": list(dict.fromkeys(issues)),
-            "score": max(0, 100 - len(set(issues)) * 12),
-        }
+                issues.append('scene_duration_out_of_range')
+            if not scene.get('camera'):
+                issues.append('missing_camera')
+            if not scene.get('actions'):
+                issues.append('missing_actions')
+        return {'passed': not issues, 'issues': list(dict.fromkeys(issues)), 'score': max(0, 100 - len(set(issues)) * 12)}
+
+    def _voice_profile_for_angle(self, angle: str | None) -> VoiceProfile:
+        angle = (angle or '').lower()
+        if any(term in angle for term in ('chaos', 'bad', 'worst', 'versus')):
+            return VoiceProfile(name=os.getenv('VOICE_NAME', 'stickman-energetic'), variant='energetic')
+        if any(term in angle for term in ('fast', 'joke', 'short')):
+            return VoiceProfile(name=os.getenv('VOICE_NAME', 'stickman-fast'), variant='energetic')
+        return VoiceProfile(name=os.getenv('VOICE_NAME', 'stickman-narrative'), variant='dramatic')
 
     def _script_attempt(self, topic: str) -> dict[str, Any]:
         script_packet = self.script_generator.generate_script(topic)
         packet_quality = self.quality_checker.check_script_packet(script_packet)
-        if not packet_quality["passed"]:
+        if not packet_quality['passed']:
             raise ValueError(f"Script packet failed quality checks: {packet_quality['issues']}")
 
-        script_text = (script_packet.get("script") or "").strip()
+        script_text = (script_packet.get('script') or '').strip()
         if not script_text:
-            raise ValueError("Script generation returned empty content.")
+            raise ValueError('Script generation returned empty content.')
 
         validation = self.validator.validate_script(script_text)
-        if not validation["valid"]:
+        if not validation['valid']:
             raise ValueError(f"Script validation failed: {validation['errors']}")
 
         quality = self.quality_checker.check_text(script_text)
-        if not quality["passed"]:
+        if not quality['passed']:
             raise ValueError(f"Quality check failed: {quality['issues']}")
 
-        scenes = script_packet.get("scenes") or self.scene_planner.plan(script_text)
+        scenes = script_packet.get('scenes') or self.scene_planner.plan(script_text)
         if not scenes:
             scenes = self.scene_planner.plan(script_text)
 
         scene_quality = self._scene_quality(scenes)
-        if not scene_quality["passed"]:
+        if not scene_quality['passed']:
             raise ValueError(f"Scene quality failed: {scene_quality['issues']}")
 
-        title, title_meta = self._select_title(topic, script_text, scenes)
+        title, title_meta = self._select_title(topic, script_text, scenes, concept=str(script_packet.get('concept') or ''))
 
         return {
-            "script_packet": script_packet,
-            "script_text": script_text,
-            "packet_quality": packet_quality,
-            "validation": validation,
-            "quality": quality,
-            "scenes": scenes,
-            "scene_quality": scene_quality,
-            "title": title,
-            "title_meta": title_meta,
+            'script_packet': script_packet,
+            'script_text': script_text,
+            'packet_quality': packet_quality,
+            'validation': validation,
+            'quality': quality,
+            'scenes': scenes,
+            'scene_quality': scene_quality,
+            'title': title,
+            'title_meta': title_meta,
         }
 
     def run(self, topic: str | None = None, dry_run: bool = False) -> dict[str, Any]:
-        topic = (topic or os.getenv("STICKMAN_TOPIC") or "daily stickman studio update").strip()
+        topic = (topic or os.getenv('STICKMAN_TOPIC') or 'daily stickman studio update').strip()
         if not topic:
-            raise ValueError("A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.")
+            raise ValueError('A non-empty topic is required. Set STICKMAN_TOPIC or pass --topic.')
 
         if not dry_run:
             self.uploader.validate_credentials()
@@ -257,33 +259,35 @@ class ProductionOrchestrator:
         for attempt in range(1, 4):
             try:
                 script_bundle = self._script_attempt(topic)
-                script_bundle["attempt"] = attempt
+                script_bundle['attempt'] = attempt
                 break
             except Exception as exc:  # pragma: no cover - external generation fallback
                 last_error = exc
-                attempts.append({"attempt": attempt, "error": str(exc)})
+                attempts.append({'attempt': attempt, 'error': str(exc)})
         if script_bundle is None:
-            raise ValueError(f"Script generation failed after 3 attempts: {last_error}")
+            raise ValueError(f'Script generation failed after 3 attempts: {last_error}')
 
-        script_packet = script_bundle["script_packet"]
-        script_text = script_bundle["script_text"]
-        packet_quality = script_bundle["packet_quality"]
-        validation = script_bundle["validation"]
-        quality = script_bundle["quality"]
-        scenes = script_bundle["scenes"]
-        scene_quality = script_bundle["scene_quality"]
-        title = script_bundle["title"]
-        title_meta = script_bundle["title_meta"]
+        script_packet = script_bundle['script_packet']
+        script_text = script_bundle['script_text']
+        packet_quality = script_bundle['packet_quality']
+        validation = script_bundle['validation']
+        quality = script_bundle['quality']
+        scenes = script_bundle['scenes']
+        scene_quality = script_bundle['scene_quality']
+        title = script_bundle['title']
+        title_meta = script_bundle['title_meta']
+        concept = str(script_packet.get('concept') or topic)
+        angle = str(script_packet.get('angle') or 'shorts')
 
         artifact_name = self.renderer.make_output_name(topic)
-        voice_profile = VoiceProfile(name=os.getenv("VOICE_NAME", "stickman-neutral"))
-        voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
+        voice_profile = self._voice_profile_for_angle(angle)
+        voice_path = self.output_dir / 'audio' / f'{artifact_name}.wav'
         voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
 
-        if voice_packet.get("status") != "generated":
+        if voice_packet.get('status') != 'generated':
             raise ValueError(f"Voice generation failed: {voice_packet.get('reason', 'unknown_error')}")
 
-        description = self._build_description(topic, script_text, len(scenes))
+        description = self._build_description(topic, script_text, len(scenes), concept=concept, angle=angle)
         tags = self._build_tags(topic)
         caption_timeline = self._build_caption_timeline(script_text, scenes)
 
@@ -292,52 +296,54 @@ class ProductionOrchestrator:
             description=description,
             scenes=scenes,
             output_name=artifact_name,
-            audio_path=voice_packet.get("audio_path"),
+            audio_path=voice_packet.get('audio_path'),
             captions=caption_timeline,
         )
-        render_result["width"] = 1080
-        render_result["height"] = 1920
+        render_result['width'] = 1080
+        render_result['height'] = 1920
 
         render_quality = self.quality_checker.check_render(render_result)
-        if not render_quality["passed"]:
+        if not render_quality['passed']:
             raise ValueError(f"Render quality failed: {render_quality['issues']}")
 
-        privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
+        privacy_status = (os.getenv('YOUTUBE_PRIVACY_STATUS') or 'private').strip().lower()
         if dry_run:
             upload_result = {
-                "video_id": "",
-                "status": "skipped",
-                "title": title,
-                "video_path": render_result["video_path"],
-                "reason": "dry_run",
+                'video_id': '',
+                'status': 'skipped',
+                'title': title,
+                'video_path': render_result['video_path'],
+                'reason': 'dry_run',
             }
         else:
             upload_result = self.uploader.upload(
-                video_path=render_result["video_path"],
+                video_path=render_result['video_path'],
                 title=title,
                 description=description,
                 tags=tags,
                 privacy_status=privacy_status,
             )
 
-        pipeline_status = "completed" if upload_result["status"] == "uploaded" else "rendered_upload_skipped"
+        pipeline_status = 'completed' if upload_result['status'] == 'uploaded' else 'rendered_upload_skipped'
         return {
-            "status": pipeline_status,
-            "topic": topic,
-            "title": title,
-            "title_meta": title_meta,
-            "description": description,
-            "tags": tags,
-            "script": script_text,
-            "scenes": scenes,
-            "captions": caption_timeline,
-            "voice": voice_packet,
-            "render": render_result,
-            "upload": upload_result,
-            "quality": quality,
-            "packet_quality": packet_quality,
-            "scene_quality": scene_quality,
-            "render_quality": render_quality,
-            "validation": validation,
-            "attempts": attempts,
+            'status': pipeline_status,
+            'topic': topic,
+            'concept': concept,
+            'angle': angle,
+            'title': title,
+            'title_meta': title_meta,
+            'description': description,
+            'tags': tags,
+            'script': script_text,
+            'scenes': scenes,
+            'captions': caption_timeline,
+            'voice': voice_packet,
+            'render': render_result,
+            'upload': upload_result,
+            'quality': quality,
+            'packet_quality': packet_quality,
+            'scene_quality': scene_quality,
+            'render_quality': render_quality,
+            'validation': validation,
+            'attempts': attempts,
         }
