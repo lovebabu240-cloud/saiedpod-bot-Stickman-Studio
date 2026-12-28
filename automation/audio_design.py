@@ -265,7 +265,7 @@ class AudioDesigner:
                 "[voiceout][duckbg][ducksfx][music_tail]amix=inputs=4:duration=longest:"
                 "dropout_transition=0:normalize=0,"
                 f"apad=whole_dur={duration:.3f},atrim=duration={duration:.3f},volume=1.4,"
-                "alimiter=limit=0.82:level=0:attack=5:release=100:latency=1,aresample=48000[aout]"
+                "alimiter=limit=0.76:level=0:attack=5:release=100:latency=1,aresample=48000[aout]"
             )
             command = [
                 ffmpeg,
