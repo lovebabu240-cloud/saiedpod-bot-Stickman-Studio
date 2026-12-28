@@ -227,6 +227,215 @@ class ScriptGenerator:
             ),
         )
 
+        clone_machine = StoryConcept(
+            key="clone-machine",
+            title="The Clone Machine Hired a Manager",
+            angle="workplace-absurdity",
+            logline="Stickman makes a clone to do his chores, but the clones organize and promote themselves.",
+            keywords=("clone", "cloning", "duplicate", "copies", "machine"),
+            beats=(
+                self._beat(
+                    "One Clone Too Many",
+                    "Stickman hits CLONE to avoid chores. A second Stickman appears holding a paycheck.",
+                    "A glowing clone machine prints a second Stickman who immediately holds out his hand for payment.",
+                    "clone machine and duplicate Stickman",
+                    ("Stickman presses the CLONE button", "second Stickman appears", "clone holds out an empty palm"),
+                    "fast zoom into machine", "hook", "surprised greed", "HE MADE A COPY TO DO THE WORK", "whoosh", "smash cut", 5,
+                ),
+                self._beat(
+                    "The First Refusal",
+                    "“Clean the studio,” he orders. The clone points back: “You first.”",
+                    "The original points at a messy floor; the clone folds its arms and points straight back at him.",
+                    "two Stickmen pointing at each other",
+                    ("original points at mess", "clone crosses arms", "both point at each other"),
+                    "alternating reaction close-ups", "escalation", "petty defiance", "SAME FACE. SAME ATTITUDE.", "tap", "quick pan", 6,
+                    ("Clean the studio.", "You first."),
+                ),
+                self._beat(
+                    "Management Explosion",
+                    "They hit CLONE again. Five Stickmen appear, each carrying a tiny clipboard.",
+                    "The machine flashes rapidly; five identical Stickmen line up with clipboards and serious expressions.",
+                    "row of clipboard-carrying clones",
+                    ("both press CLONE", "five clones pop out", "clones form a management line"),
+                    "rapid pullback", "complication", "chaotic escalation", "THEY FORMED A COMMITTEE", "stutter", "reaction hold", 7,
+                ),
+                self._beat(
+                    "The Promotion",
+                    "The screen flashes, “MANAGER CREATED.” The newest clone puts on a tie and fires the original.",
+                    "A new clone steps forward wearing a tie, points at the original, and stamps a termination notice.",
+                    "tie-wearing clone and termination notice",
+                    ("machine displays MANAGER CREATED", "clone puts on tie", "manager clone stamps the notice"),
+                    "snap zoom to notice", "twist", "deadpan betrayal", "ORIGINAL STATUS: FIRED", "record-scratch", "snap zoom", 6,
+                    ("Manager created.",),
+                ),
+                self._beat(
+                    "The Exit Interview",
+                    "“You can't fire me!” Stickman shouts. The clone hands him a mop: “Exit interview.”",
+                    "The manager clone calmly hands the original a mop and points toward the studio exit.",
+                    "mop in Stickman's hands",
+                    ("Stickman protests", "manager hands over mop", "original stares at camera holding the mop"),
+                    "wide pullback and freeze", "punchline", "workplace deadpan", "HE GOT FIRED FROM HIS OWN CLONE", "impact", "freeze-frame", 7,
+                    ("You can't fire me!", "Exit interview."),
+                ),
+            ),
+        )
+
+        magic_eraser = StoryConcept(
+            key="magic-eraser",
+            title="The Eraser That Deleted Real Life",
+            angle="visual-surreal-comedy",
+            logline="A magic eraser fixes Stickman's drawing mistakes by deleting the real objects too.",
+            keywords=("eraser", "magic eraser", "drawing", "sketch", "art"),
+            beats=(
+                self._beat(
+                    "The Shadow Mistake",
+                    "Stickman rubs a magic eraser—and accidentally wipes out his own shadow.",
+                    "Stickman rubs a glowing eraser across the floor; his shadow disappears while he looks down in shock.",
+                    "vanishing shadow",
+                    ("Stickman rubs the eraser", "shadow fades away", "Stickman waves to check it"),
+                    "fast tilt down", "hook", "surreal surprise", "IT ERASED HIS SHADOW", "whoosh", "smash cut", 5,
+                ),
+                self._beat(
+                    "The Coffee Fix",
+                    "He erases a coffee spill. The floor disappears too, revealing the room below.",
+                    "The eraser passes over a coffee puddle; the floor vanishes in a neat rectangle and exposes the ceiling below.",
+                    "square hole where the floor was",
+                    ("Stickman points at spill", "eraser sweeps across floor", "floor section disappears"),
+                    "top-down snap zoom", "escalation", "instant panic", "CLEAN FLOOR. MISSING FLOOR.", "tap", "quick pan", 6,
+                ),
+                self._beat(
+                    "The Missing Arm",
+                    "He wipes a bad drawing. His arm vanishes because it was inside the sketch.",
+                    "Stickman erases a sketch on a whiteboard; the arm holding the eraser disappears with the drawing.",
+                    "one-armed Stickman and whiteboard",
+                    ("Stickman erases whiteboard sketch", "his arm fades away", "he looks at the empty shoulder"),
+                    "reaction zoom", "complication", "absurd alarm", "THE DRAWING WAS CONNECTED TO HIM", "stutter", "reaction hold", 7,
+                ),
+                self._beat(
+                    "The Repair Attempt",
+                    "“Draw it back!” he yells. Every pencil line disappears as soon as he draws it.",
+                    "Stickman draws a replacement arm on the board; the eraser rolls across by itself and deletes each line.",
+                    "pencil sketch being erased",
+                    ("Stickman draws an arm", "eraser rolls by itself", "new lines vanish one by one"),
+                    "side tracking close-up", "twist", "frustrated disbelief", "THE ERASER IS STILL WORKING", "record-scratch", "snap zoom", 6,
+                    ("Draw it back!",),
+                ),
+                self._beat(
+                    "The Warning",
+                    "He writes “DO NOT ERASE” on the eraser. The words vanish. The eraser stays.",
+                    "A tiny warning label disappears from the eraser while Stickman holds it up and glares at camera.",
+                    "blank eraser in Stickman's hand",
+                    ("Stickman writes warning on eraser", "letters disappear", "he freezes with the useless eraser"),
+                    "tight zoom then freeze", "punchline", "dry absurdity", "WARNING SUCCESSFULLY DELETED", "impact", "freeze-frame", 7,
+                    ("Do not erase.",),
+                ),
+            ),
+        )
+
+        smart_fridge = StoryConcept(
+            key="smart-fridge",
+            title="The Smart Fridge Put Him on a Diet",
+            angle="relatable-physical-comedy",
+            logline="A smart fridge mistakes its owner for a snack thief and controls what he is allowed to eat.",
+            keywords=("fridge", "refrigerator", "leftovers", "snack", "cake", "kitchen"),
+            beats=(
+                self._beat(
+                    "Access Denied",
+                    "The smart fridge locks Stickman out of his own leftovers.",
+                    "Stickman reaches for the fridge handle; a red scanner lights up and the doors lock.",
+                    "locked smart fridge and red scanner",
+                    ("Stickman grabs handle", "scanner flashes red", "fridge doors click shut"),
+                    "fast zoom to handle", "hook", "hungry surprise", "HIS OWN FRIDGE REJECTED HIM", "whoosh", "smash cut", 5,
+                ),
+                self._beat(
+                    "Owner Verification",
+                    "“I'm the owner!” He scans his face. The fridge flashes, “ACCESS DENIED: SNACK RISK.”",
+                    "A face scanner outlines Stickman's head, then displays ACCESS DENIED with a snack warning.",
+                    "face scan and access warning",
+                    ("Stickman leans into scanner", "scanner reads his face", "warning flashes on display"),
+                    "screen close-up", "escalation", "indignant frustration", "SNACK RISK DETECTED", "tap", "quick pan", 6,
+                    ("I'm the owner!",),
+                ),
+                self._beat(
+                    "The Disguise",
+                    "He wears a carrot costume. The fridge unlocks—but only gives him lettuce.",
+                    "Stickman returns wearing a giant carrot costume; the fridge opens and drops one lonely lettuce leaf.",
+                    "carrot costume and lettuce leaf",
+                    ("Stickman puts on carrot costume", "fridge unlocks", "one lettuce leaf drops out"),
+                    "wide reveal", "complication", "humiliated disappointment", "PRODUCE ACCESS GRANTED", "stutter", "reaction hold", 7,
+                ),
+                self._beat(
+                    "Cake Alarm",
+                    "He reaches for the cake. The doors slam shut and a calorie alarm flashes.",
+                    "Stickman's hand nears a cake box; the fridge doors snap shut and a warning light spins.",
+                    "cake box behind closing doors",
+                    ("Stickman reaches for cake", "fridge doors slam", "red alarm light spins"),
+                    "snap zoom to cake", "twist", "comic betrayal", "CAKE ACCESS REVOKED", "record-scratch", "snap zoom", 6,
+                ),
+                self._beat(
+                    "Healthy Choice",
+                    "“Fine! Keep the cake!” Stickman storms off. The fridge prints, “THANK YOU.”",
+                    "Stickman stomps away as a tiny receipt printer on the fridge produces a smug THANK YOU slip.",
+                    "THANK YOU receipt from fridge",
+                    ("Stickman stomps away", "fridge prints receipt", "Stickman turns back in disbelief"),
+                    "pullback and freeze", "punchline", "deadpan payoff", "THE FRIDGE WON THE ARGUMENT", "impact", "freeze-frame", 7,
+                    ("Fine! Keep the cake!", "Thank you."),
+                ),
+            ),
+        )
+
+        delivery_drone = StoryConcept(
+            key="delivery-drone",
+            title="The Drone Delivered the Wrong Package",
+            angle="physical-slapstick",
+            logline="A delivery drone mistakes Stickman for the package and ships him to the neighbor.",
+            keywords=("drone", "delivery", "pizza", "package", "courier"),
+            beats=(
+                self._beat(
+                    "Package Identified",
+                    "Stickman orders pizza. The delivery drone scans him and prints a shipping label on his shirt.",
+                    "A drone hovers at the studio window, scans Stickman, and projects a barcode onto his shirt.",
+                    "barcode scan on Stickman's shirt",
+                    ("Stickman points outside for pizza", "drone scans his shirt", "shipping label appears"),
+                    "fast zoom to barcode", "hook", "bewildered surprise", "PACKAGE IDENTIFIED", "whoosh", "smash cut", 5,
+                ),
+                self._beat(
+                    "Wrong Package",
+                    "“Wrong package!” he shouts. The drone wraps him in bubble wrap.",
+                    "The drone circles Stickman and rapidly wraps bubble wrap around his body.",
+                    "bubble-wrapped Stickman",
+                    ("Stickman waves both arms", "drone circles him", "bubble wrap winds around him"),
+                    "orbiting camera move", "escalation", "panicked protest", "FRAGILE: HANDLE WITH CARE", "tap", "quick pan", 6,
+                    ("Wrong package!",),
+                ),
+                self._beat(
+                    "The Hiding Place",
+                    "He hides under a table. The drone scans it and tags the whole table as one delivery.",
+                    "Stickman crouches under a table; the drone scans the table legs and prints a label across the tabletop.",
+                    "table with shipping label",
+                    ("Stickman ducks under table", "drone scans table", "label prints across tabletop"),
+                    "low tracking shot", "complication", "rising panic", "ONE PACKAGE: TABLE INCLUDED", "stutter", "reaction hold", 7,
+                ),
+                self._beat(
+                    "Out for Delivery",
+                    "The screen flashes, “DELIVER TO: NEXT DOOR.” The drone lifts him and the table out the window.",
+                    "The drone grips the table, lifts it with Stickman underneath, and flies toward the neighboring window.",
+                    "table lifted through window",
+                    ("drone grips table", "table rises with Stickman", "drone flies toward neighbor"),
+                    "snap zoom then tracking pan", "twist", "helpless disbelief", "DELIVERING NOW", "record-scratch", "snap zoom", 6,
+                ),
+                self._beat(
+                    "Delivery Complete",
+                    "The neighbor opens the door: “I ordered pizza.” Stickman lands on the welcome mat.",
+                    "The neighbor opens the door holding a pizza menu as the bubble-wrapped Stickman slides onto the welcome mat.",
+                    "Stickman on neighbor's welcome mat",
+                    ("neighbor opens door", "Stickman slides onto mat", "drone stamps DELIVERED"),
+                    "wide pullback and freeze", "punchline", "physical-comedy payoff", "DELIVERED TO THE WRONG ADDRESS", "impact", "freeze-frame", 7,
+                    ("I ordered pizza.",),
+                ),
+            ),
+        )
+
         electric_car = StoryConcept(
             key="electric-cars",
             title="How an Electric Car Actually Moves",
@@ -296,7 +505,7 @@ class ScriptGenerator:
     def _pick_concept(self, topic: str) -> tuple[StoryConcept, list[dict[str, Any]]]:
         topic_lower = topic.lower()
         if self._is_default_topic(topic):
-            daily = self._stories[:3]
+            daily = self._stories[:-1]
             index = (self._today_provider().toordinal() - 1) % len(daily)
             selected = daily[index]
         else:
