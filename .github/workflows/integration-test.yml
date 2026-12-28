@@ -70,9 +70,22 @@ jobs:
           assert timing.get("music_tail_seconds", 99) <= 1.1, timing
           assert abs(float(audio.get("music_tail_seconds", 0)) - float(timing.get("music_tail_seconds", 0))) < 0.1
           import wave
+          import numpy as np
           with wave.open(audio["audio_path"], "rb") as mixed:
-              actual_mix_duration = mixed.getnframes() / float(mixed.getframerate())
+              sample_rate = mixed.getframerate()
+              samples = np.frombuffer(mixed.readframes(mixed.getnframes()), dtype="<i2").astype(np.int32)
+              actual_mix_duration = len(samples) / float(sample_rate)
           assert abs(actual_mix_duration - float(render.get("duration_seconds", 0))) < 0.05, actual_mix_duration
+          sample_peak = float(np.max(np.abs(samples))) / 32768.0
+          assert sample_peak <= 0.90, sample_peak
+          speech_end = float(timing["speech_duration_seconds"])
+          early_start = int((speech_end + 0.10) * sample_rate)
+          early_end = int(min(speech_end + 0.55, actual_mix_duration - 0.30) * sample_rate)
+          late_start = int((actual_mix_duration - 0.12) * sample_rate)
+          early_tail_rms = float(np.sqrt(np.mean(samples[early_start:early_end].astype(np.float64) ** 2))) if early_end > early_start else 0.0
+          late_tail_rms = float(np.sqrt(np.mean(samples[late_start:].astype(np.float64) ** 2))) if late_start < len(samples) else 0.0
+          assert early_tail_rms > 40.0, early_tail_rms
+          assert late_tail_rms < early_tail_rms * 0.85, (early_tail_rms, late_tail_rms)
           assert audio.get("music_gain", 0) >= 4.5, audio
           assert audio.get("music_ducking", {}).get("ratio", 0) >= 3, audio
           assert Path(audio["audio_path"]).is_file()
