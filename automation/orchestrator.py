@@ -12,6 +12,7 @@ from ai.quality import QualityChecker
 from ai.scene_planner import ScenePlanner
 from ai.script_engine import ScriptGenerator
 from ai.validators import AIValidator
+from automation.audio_design import AudioDesigner
 from automation.voice import VoiceGenerator, VoiceProfile
 from automation.video_renderer import VideoRenderer
 from automation.youtube_uploader import YouTubeUploader
@@ -25,6 +26,7 @@ class ProductionOrchestrator:
         self.script_generator = ScriptGenerator()
         self.scene_planner = ScenePlanner()
         self.voice_generator = VoiceGenerator()
+        self.audio_designer = AudioDesigner(output_dir=self.output_dir / 'audio')
         self.quality_checker = QualityChecker()
         self.validator = AIValidator()
         self.renderer = VideoRenderer(output_dir=self.output_dir / 'videos')
@@ -362,6 +364,17 @@ class ProductionOrchestrator:
         if voice_packet.get('status') != 'generated':
             raise ValueError(f"Voice generation failed: {voice_packet.get('reason', 'unknown_error')}")
 
+        scene_duration = sum(
+            max(0.0, float(scene.get('duration_seconds') or 0))
+            for scene in scenes
+        )
+        audio_design = self.audio_designer.mix(
+            voice_path=voice_packet.get('audio_path'),
+            scenes=scenes,
+            duration_seconds=scene_duration,
+            output_name=artifact_name,
+        )
+
         description = self._build_description(topic, script_text, len(scenes), concept=concept, angle=angle)
         tags = self._build_tags(topic)
         caption_timeline = self._build_caption_timeline(script_text, scenes)
@@ -371,7 +384,7 @@ class ProductionOrchestrator:
             description=description,
             scenes=scenes,
             output_name=artifact_name,
-            audio_path=voice_packet.get('audio_path'),
+            audio_path=audio_design.get('audio_path') or voice_packet.get('audio_path'),
             captions=caption_timeline,
         )
         render_result['width'] = 1080
@@ -413,6 +426,7 @@ class ProductionOrchestrator:
             'scenes': scenes,
             'captions': caption_timeline,
             'voice': voice_packet,
+            'audio_design': audio_design,
             'render': render_result,
             'upload': upload_result,
             'quality': quality,
