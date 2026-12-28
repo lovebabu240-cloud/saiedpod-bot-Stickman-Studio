@@ -146,6 +146,37 @@ class AudioDesigner:
         transient = np.exp(-time * 17.0)
         return (0.18 * transient * thump + 0.055 * np.exp(-time * 75.0) * noise).astype(np.float32)
 
+    def _render_music_tail(
+        self,
+        music_path: str | Path,
+        speech_duration: float,
+        duration: float,
+        output_path: str | Path,
+    ) -> None:
+        """Create a deterministic post-dialogue music tail as PCM, not an FFmpeg time expression."""
+        source_path = Path(music_path)
+        target_path = Path(output_path)
+        sample_count = max(1, int(round(float(duration) * self.sample_rate)))
+        start_index = min(sample_count, max(0, int(round(float(speech_duration) * self.sample_rate))))
+
+        with wave.open(str(source_path), "rb") as source:
+            if source.getnchannels() != 1 or source.getsampwidth() != 2 or source.getframerate() != self.sample_rate:
+                raise RuntimeError("Music source WAV must be mono PCM16 at 48 kHz.")
+            source_samples = np.frombuffer(
+                source.readframes(source.getnframes()),
+                dtype="<i2",
+            ).astype(np.float32) / 32768.0
+
+        if source_samples.size < sample_count:
+            source_samples = np.pad(source_samples, (0, sample_count - source_samples.size))
+        else:
+            source_samples = source_samples[:sample_count]
+
+        tail = np.zeros(sample_count, dtype=np.float32)
+        if start_index < sample_count:
+            tail[start_index:] = source_samples[start_index:]
+        self._write_pcm(target_path, tail)
+
     def _render_sfx(self, scenes: list[dict[str, Any]], duration: float, path: Path) -> int:
         duration = max(1.0, float(duration))
         count = int(round(duration * self.sample_rate))
@@ -189,6 +220,7 @@ class AudioDesigner:
         }
         duration = max(1.0, float(duration_seconds))
         music_path = self.output_dir / f"{output_name}.music.wav"
+        music_tail_path = self.output_dir / f"{output_name}.music-tail.wav"
         sfx_path = self.output_dir / f"{output_name}.sfx.wav"
         mixed_path = self.output_dir / f"{output_name}.mix.wav"
 
@@ -212,6 +244,7 @@ class AudioDesigner:
             fade_out_start = max(speech_duration, duration - fade_out_seconds)
 
             self._render_music(duration, music_path)
+            self._render_music_tail(music_path, speech_duration, duration, music_tail_path)
             sfx_count = self._render_sfx(scenes, duration, sfx_path)
             ffmpeg = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
             if not ffmpeg:
@@ -219,12 +252,11 @@ class AudioDesigner:
 
             filter_complex = (
                 "[0:a]aresample=48000,volume=1.0[voice];"
-                "[1:a]aresample=48000,asplit=2[music_duck_raw][music_tail_raw];"
-                "[music_duck_raw]volume=8.0[bg];"
-                f"[music_tail_raw]volume='if(gte(t,{speech_duration:.3f}),8,0)',"
+                "[1:a]aresample=48000,volume=8.0[bg];"
+                "[2:a]aresample=48000,volume=0.80[sfx];"
+                f"[3:a]aresample=48000,volume=8.0,"
                 f"afade=t=in:st={speech_duration:.3f}:d={fade_in_seconds:.3f},"
                 f"afade=t=out:st={fade_out_start:.3f}:d={fade_out_seconds:.3f}[music_tail];"
-                "[2:a]aresample=48000,volume=0.80[sfx];"
                 "[voice]asplit=3[voiceout][sidechain_bg][sidechain_sfx];"
                 "[bg][sidechain_bg]sidechaincompress=threshold=0.08:ratio=3:"
                 "attack=25:release=350[duckbg];"
@@ -244,6 +276,8 @@ class AudioDesigner:
                 str(music_path),
                 "-i",
                 str(sfx_path),
+                "-i",
+                str(music_tail_path),
                 "-filter_complex",
                 filter_complex,
                 "-map",
@@ -264,6 +298,7 @@ class AudioDesigner:
                     "audio_path": str(mixed_path),
                     "music": "original_procedural_bed",
                     "music_path": str(music_path),
+                    "music_tail_path": str(music_tail_path),
                     "sfx_path": str(sfx_path),
                     "sfx_count": sfx_count,
                     "duration_seconds": duration,
@@ -288,6 +323,6 @@ class AudioDesigner:
                     details = f"{details} | ffmpeg: {str(diagnostic).strip()}"
             log.warning("Audio layer mix failed; keeping voice-only track: %s", details)
             result["reason"] = f"{type(exc).__name__}: {details}"[:400]
-            for temporary in (music_path, sfx_path, mixed_path):
+            for temporary in (music_path, music_tail_path, sfx_path, mixed_path):
                 temporary.unlink(missing_ok=True)
         return result
