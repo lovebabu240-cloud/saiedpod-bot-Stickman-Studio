@@ -330,8 +330,8 @@ class VideoRenderer:
         # stage and glow
         stage_top = 1040
         draw.rounded_rectangle((54, stage_top, 1026, 1604), radius=56, fill=(12, 14, 20, 255), outline=(255, 255, 255, 18), width=2)
-        actor_x = int(self.size[0] * 0.69 + x_shift)
-        actor_ground = int(self.size[1] * 0.785 + y_shift * 0.15)
+        actor_x = int(self.size[0] * 0.69)
+        actor_ground = int(self.size[1] * 0.785)
         draw.ellipse(
             (actor_x - 118, actor_ground - 18, actor_x + 118, actor_ground + 18),
             fill=(62, 85, 140, int(28 + 20 * energy)),
