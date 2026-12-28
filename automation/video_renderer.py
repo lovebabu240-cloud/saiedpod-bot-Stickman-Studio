@@ -104,8 +104,32 @@ class VideoRenderer:
         x_shift: float = 0.0,
         y_shift: float = 0.0,
         shake: float = 0.0,
+        scene: dict | None = None,
     ) -> None:
         width, height = self.size
+        scene_title = str((scene or {}).get("title") or "").strip().lower()
+        if scene_title == "promotion to trash":
+            # In the final beat the character is inside the bin, not standing
+            # beside it. Keep the mini-figure within the bin's visible bounds.
+            center_x = 330
+            head_y = 1352 + int(2 * math.sin(progress * math.tau))
+            head_r = 18
+            shoulder_y = head_y + 34
+            hip_y = head_y + 78
+            stroke = (246, 246, 252, 255)
+            draw.ellipse(
+                (center_x - head_r, head_y - head_r, center_x + head_r, head_y + head_r),
+                outline=stroke,
+                width=6,
+            )
+            draw.ellipse((center_x - 6, head_y - 5, center_x - 2, head_y - 1), fill=stroke)
+            draw.ellipse((center_x + 2, head_y - 5, center_x + 6, head_y - 1), fill=stroke)
+            draw.line((center_x, head_y + head_r, center_x, hip_y), fill=stroke, width=7)
+            draw.line((center_x, shoulder_y, center_x - 38, shoulder_y - 22), fill=stroke, width=6)
+            draw.line((center_x, shoulder_y, center_x + 38, shoulder_y - 26), fill=stroke, width=6)
+            draw.line((center_x, hip_y, center_x - 24, hip_y + 22), fill=stroke, width=6)
+            draw.line((center_x, hip_y, center_x + 24, hip_y + 22), fill=stroke, width=6)
+            return
         sway = math.sin(progress * math.tau)
         bob = math.sin(progress * math.tau * 2.0)
         pose = 1.0 + 0.04 * math.sin(progress * math.tau * 0.5) * energy
@@ -466,10 +490,11 @@ class VideoRenderer:
         draw.rounded_rectangle((54, stage_top, 1026, 1604), radius=56, fill=(12, 14, 20, 255), outline=(255, 255, 255, 18), width=2)
         actor_x = int(self.size[0] * 0.69)
         actor_ground = int(self.size[1] * 0.785)
-        draw.ellipse(
-            (actor_x - 118, actor_ground - 18, actor_x + 118, actor_ground + 18),
-            fill=(62, 85, 140, int(28 + 20 * energy)),
-        )
+        if scene_title.lower() != "promotion to trash":
+            draw.ellipse(
+                (actor_x - 118, actor_ground - 18, actor_x + 118, actor_ground + 18),
+                fill=(62, 85, 140, int(28 + 20 * energy)),
+            )
         self._draw_scene_prop(draw, scene)
         draw.line((90, 1568, 990, 1568), fill=(255, 255, 255, 38), width=3)
 
@@ -481,7 +506,16 @@ class VideoRenderer:
         if "reaction" in camera or beat in {"twist", "punchline"}:
             shake += 2.3
 
-        self._draw_stickman(draw, progress, energy, beat, x_shift=x_shift, y_shift=y_shift, shake=shake)
+        self._draw_stickman(
+            draw,
+            progress,
+            energy,
+            beat,
+            x_shift=x_shift,
+            y_shift=y_shift,
+            shake=shake,
+            scene=scene,
+        )
 
         # progress ribbon and timestamps
         ribbon_x = 82
