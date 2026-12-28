@@ -68,6 +68,11 @@ jobs:
           assert abs(float(audio.get("duration_seconds", 0)) - float(render.get("duration_seconds", 0))) < 0.1
           assert timing.get("speech_duration_seconds", 0) > 0
           assert timing.get("music_tail_seconds", 99) <= 1.1, timing
+          assert abs(float(audio.get("music_tail_seconds", 0)) - float(timing.get("music_tail_seconds", 0))) < 0.1
+          import wave
+          with wave.open(audio["audio_path"], "rb") as mixed:
+              actual_mix_duration = mixed.getnframes() / float(mixed.getframerate())
+          assert abs(actual_mix_duration - float(render.get("duration_seconds", 0))) < 0.05, actual_mix_duration
           assert audio.get("music_gain", 0) >= 4.5, audio
           assert audio.get("music_ducking", {}).get("ratio", 0) >= 3, audio
           assert Path(audio["audio_path"]).is_file()
