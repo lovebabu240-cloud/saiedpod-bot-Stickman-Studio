@@ -105,3 +105,35 @@ def test_model_asset_download_verifies_sha256(tmp_path, monkeypatch):
 
     assert target.read_bytes() == payload
     assert hashlib.sha256(target.read_bytes()).hexdigest() == expected
+
+
+def test_kokoro_uses_distinct_voices_for_stickman_and_robot_dialogue(tmp_path, monkeypatch):
+    monkeypatch.setenv("VOICE_ENGINE", "kokoro")
+    monkeypatch.setenv("KOKORO_VOICE", "af_heart")
+    monkeypatch.setenv("KOKORO_CHARACTER_VOICE", "am_adam")
+    monkeypatch.setenv("KOKORO_ROBOT_VOICE", "am_michael")
+
+    class MultiVoiceKokoro(FakeKokoro):
+        def get_voices(self):
+            return ["af_heart", "am_adam", "am_michael"]
+
+    engine = MultiVoiceKokoro()
+    generator = VoiceGenerator()
+    monkeypatch.setattr(generator, "_load_kokoro", lambda: engine)
+    monkeypatch.setattr(VoiceGenerator, "_normalize_audio", lambda self, path: False)
+
+    output = tmp_path / "dialogue.wav"
+    result = generator.generate(
+        'The robot screen flashes, “DIRT DETECTED: OWNER.” Stickman yells, “I am the boss!”',
+        VoiceProfile(name="stickman-energetic", variant="energetic"),
+        output_path=output,
+    )
+
+    assert result["status"] == "generated"
+    assert result["engine"] == "kokoro-onnx"
+    assert result["dialogue_voices"] == {"robot": "am_michael", "stickman": "am_adam"}
+    assert result["speech_segments"] == 4
+    assert [call["voice"] for call in engine.calls] == [
+        "af_heart", "am_michael", "af_heart", "am_adam"
+    ]
+    assert result["duration_seconds"] == 4.3
