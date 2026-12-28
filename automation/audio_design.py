@@ -203,7 +203,7 @@ class AudioDesigner:
 
             filter_complex = (
                 "[0:a]aresample=48000,volume=1.0[voice];"
-                "[1:a]aresample=48000,volume=5.0[bg];"
+                "[1:a]aresample=48000,volume=8.0[bg];"
                 "[2:a]aresample=48000,volume=0.80[sfx];"
                 "[voice]asplit=2[voiceout][sidechain];"
                 "[bg][sidechain]sidechaincompress=threshold=0.08:ratio=3:"
@@ -249,7 +249,7 @@ class AudioDesigner:
                     "sample_rate": self.sample_rate,
                     "mix_duration_policy": "longest_track_then_trim_to_video",
                     "mix": "voice + sidechain-ducked music + scene-timed sfx",
-                    "music_gain": 5.0,
+                    "music_gain": 8.0,
                     "music_ducking": {"threshold": 0.08, "ratio": 3.0, "attack_ms": 25, "release_ms": 350},
                 }
             )
