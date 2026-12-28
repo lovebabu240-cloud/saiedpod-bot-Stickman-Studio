@@ -6,8 +6,8 @@ Automated stickman video production with MP4 rendering, offline narration, and Y
 
 1. Uses `STICKMAN_TOPIC` (or a manual workflow input) to create a short script.
 2. Validates the script and plans scenes.
-3. Generates offline narration with eSpeak NG.
-4. Renders a 24 FPS stickman animation and merges the narration into an MP4.
+3. Generates offline narration with Kokoro ONNX (and eSpeak NG fallback).
+4. Renders a 30 FPS vertical stickman animation and merges the narration into an MP4.
 5. Uploads the MP4 through the YouTube Data API using OAuth refresh-token credentials.
 6. Saves the MP4, narration, and JSON run report as a GitHub Actions artifact.
 
@@ -18,7 +18,7 @@ Automated stickman video production with MP4 rendering, offline narration, and Y
 - `VOICE_ENGINE=kokoro` — prefer Kokoro and fall back to eSpeak if needed.
 - `VOICE_ENGINE=espeak` — force the lightweight fallback voice.
 - `KOKORO_VOICE=af_heart` — choose a supported Kokoro voice (default: `af_heart`).
-- `KOKORO_SPEED=1.06` — optional speech speed; accepted range is 0.80–1.20.
+- `KOKORO_SPEED=1.08` — optional speech speed; accepted range is 0.80–1.20.
 
 The Kokoro ONNX wrapper is MIT-licensed and the model/voices are Apache-2.0. Its phonemizer/eSpeak dependencies are GPL-3.0; review those terms before redistributing a bundled build.
 
