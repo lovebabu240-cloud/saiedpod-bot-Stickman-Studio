@@ -313,12 +313,18 @@ class VideoRenderer:
             outline=(255, 220, 100, 120),
             width=2,
         )
-        draw.text((846, 78), beat_label[:12], fill=(255, 230, 130, 255), font=label_font)
+        badge_text = beat_label[:12]
+        badge_bbox = draw.textbbox((0, 0), badge_text, font=label_font)
+        badge_width = badge_bbox[2] - badge_bbox[0]
+        badge_x = 826 + (176 - badge_width) // 2
+        draw.text((badge_x, 78), badge_text, fill=(24, 29, 42, 255), font=label_font)
         draw.text((850, 158), f"{current_time:04.1f}s", fill=(200, 210, 230, 255), font=small_font)
         draw.text((80, 258), scene_title[:36], fill=(255, 220, 100, 255), font=body_font)
 
         y = 326
-        for line in self._wrap_text(description, width=24)[:10]:
+        # Visual focus is renderer metadata, not explanatory on-screen copy.
+        display_description = str(description or "").split("Visual focus:", 1)[0].strip()
+        for line in self._wrap_text(display_description, width=24)[:10]:
             draw.text((82, y), line, fill=(236, 238, 248, 255), font=body_font)
             y += 52
 
