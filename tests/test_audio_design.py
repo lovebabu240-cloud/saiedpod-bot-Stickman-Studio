@@ -77,8 +77,10 @@ def test_audio_mix_uses_voice_ducking_and_returns_mixed_track(tmp_path, monkeypa
     assert Path(result["audio_path"]).is_file()
     filter_complex = commands[0][commands[0].index("-filter_complex") + 1]
     assert "sidechaincompress" in filter_complex
-    assert "amix=inputs=3" in filter_complex
+    assert "amix=inputs=4" in filter_complex
     assert "duration=longest" in filter_complex
+    assert "music_tail_raw" in filter_complex
+    assert "afade=t=in:st=1.000" in filter_complex
     assert "volume=8.0[bg]" in filter_complex
     assert "sidechaincompress=threshold=0.08:ratio=3" in filter_complex
 
