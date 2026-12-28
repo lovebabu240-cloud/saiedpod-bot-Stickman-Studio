@@ -103,7 +103,14 @@ jobs:
           assert audio.get("music_ducking", {}).get("ratio", 0) >= 3, audio
           assert Path(audio["audio_path"]).is_file()
           assert Path(audio["music_path"]).is_file()
+          assert Path(audio["music_tail_path"]).is_file()
           assert Path(audio["sfx_path"]).is_file()
+          with wave.open(audio["music_tail_path"], "rb") as tail:
+              tail_rate = tail.getframerate()
+              tail_samples = np.frombuffer(tail.readframes(tail.getnframes()), dtype="<i2")
+          speech_end_index = int(timing["speech_duration_seconds"] * tail_rate)
+          assert np.max(np.abs(tail_samples[:speech_end_index])) == 0
+          assert float(np.sqrt(np.mean(tail_samples[speech_end_index:].astype(np.float64) ** 2))) > 100.0
           assert validation.get("valid") is True, validation
           assert validation.get("dialogue_count", 0) >= 2, validation
           assert validation.get("concrete_action_count", 0) >= 4, validation
