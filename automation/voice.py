@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -15,10 +16,41 @@ class VoiceProfile:
     name: str
     language: str = "en"
     speed_wpm: int = 155
+    pitch: int = 48
+    amplitude: int = 115
+    variant: str = "neutral"
 
 
 class VoiceGenerator:
-    """Create WAV narration without requiring a paid TTS API."""
+    """Create WAV narration without requiring a paid TTS API.
+
+    This keeps the stack zero cost while improving the spoken flow with:
+    - sentence-aware pauses
+    - light punctuation cleanup
+    - configurable voice speed/pitch
+    - post-processing normalization
+    """
+
+    def _sanitize_text(self, text: str) -> str:
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return ""
+
+        cleaned = re.sub(r"\s+", " ", cleaned)
+        cleaned = cleaned.replace("…", "...")
+        cleaned = re.sub(r"\s+([,;:.!?])", r"\1", cleaned)
+        cleaned = re.sub(r"([.!?])([A-Za-z])", r"\1 \2", cleaned)
+        cleaned = re.sub(r"\b([A-Za-z])\1{2,}\b", r"\1\1", cleaned)
+        return cleaned
+
+    def _inject_pauses(self, text: str) -> str:
+        if not text:
+            return text
+
+        # eSpeak understands commas and short breaks much better than raw long paragraphs.
+        text = re.sub(r"([.!?])\s+", r"\1 <break time='300ms'/> ", text)
+        text = re.sub(r"([,;:])\s+", r"\1 <break time='150ms'/> ", text)
+        return text
 
     def _normalize_audio(self, path: Path) -> bool:
         ffmpeg = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
@@ -70,23 +102,26 @@ class VoiceGenerator:
 
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
+        processed_text = self._sanitize_text(text)
+        processed_text = self._inject_pauses(processed_text)
+
+        cmd = [
+            executable,
+            "-v",
+            profile.language,
+            "-s",
+            str(max(110, min(profile.speed_wpm, 190))),
+            "-p",
+            str(max(0, min(profile.pitch, 99))),
+            "-a",
+            str(max(0, min(profile.amplitude, 200))),
+            "-w",
+            str(path),
+            processed_text,
+        ]
+
         try:
-            subprocess.run(
-                [
-                    executable,
-                    "-v",
-                    profile.language,
-                    "-s",
-                    str(profile.speed_wpm),
-                    "-w",
-                    str(path),
-                    text,
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
+            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             result["reason"] = "speech_synthesis_failed"
             result["error"] = str(exc)[:300]
