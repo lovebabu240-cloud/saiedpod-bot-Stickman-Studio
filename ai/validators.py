@@ -31,6 +31,7 @@ _ACTION_VERBS = {
     "pull", "pulls", "connect", "connects", "fill", "fills", "move", "moves",
     "show", "shows", "press", "presses", "write", "writes", "flash", "flashes",
     "hit", "hits", "appear", "appears", "make", "makes", "build", "builds",
+    "hire", "hires", "activate", "activates",
     "rub", "rubs", "wipe", "wipes", "disappear", "disappears", "vanish", "vanishes",
     "wear", "wears", "reach", "reaches", "walk", "walks", "dispense", "dispenses",
     "tag", "tags", "lift", "lifts", "land", "lands", "storm", "storms", "fire", "fires",
