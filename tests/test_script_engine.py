@@ -1,30 +1,79 @@
-"""Regression tests for the deterministic script fallback."""
+"""Regression tests for the local dialogue-led story generator."""
+
+from datetime import date
 
 from ai.script_engine import ScriptGenerator
+from ai.validators import AIValidator
 
 
-def test_script_generator_builds_all_five_fallback_scenes():
-    packet = ScriptGenerator().generate_script("How electric cars work")
+def test_script_generator_builds_a_complete_electric_car_story():
+    packet = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script(
+        "How electric cars work"
+    )
 
-    assert packet["status"] == "generated_fallback"
+    assert packet["status"] == "generated_local"
+    assert packet["provider"] == "local-story-engine"
+    assert packet["concept"] == "How an Electric Car Actually Moves"
     assert len(packet["scenes"]) == 5
-    assert [scene["mood"] for scene in packet["scenes"]] == [
-        "urgent hook",
-        "comic escalation",
-        "near miss",
-        "twist reveal",
-        "punchline payoff",
+    assert [scene["beat"] for scene in packet["scenes"]] == [
+        "hook", "escalation", "complication", "twist", "punchline"
     ]
-    assert all(scene["title"] and scene["description"] for scene in packet["scenes"])
+    assert all(scene["title"] and scene["description"] and scene["narration"] for scene in packet["scenes"])
     assert all(scene["camera"] and scene["actions"] for scene in packet["scenes"])
     assert all(4 <= scene["duration_seconds"] <= 8 for scene in packet["scenes"])
+    assert 60 <= len(packet["script"].split()) <= 100
+    assert "inverter" in packet["script"].lower()
+    assert "regenerative" not in packet["script"].lower()  # explained in plain words, not jargon
+    assert len([scene for scene in packet["scenes"] if scene["dialogue"]]) >= 2
+    assert AIValidator().validate_script(packet["script"])["valid"] is True
 
 
-def test_script_generator_handles_blank_topic():
-    packet = ScriptGenerator().generate_script("")
+def test_daily_default_topic_creates_a_specific_story_not_an_update_template():
+    packet = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script("")
 
     assert packet["topic"] == "stickman studio update"
+    assert packet["concept"] == "The Cleaning Robot Fired Its Owner"
+    assert "DIRT DETECTED: OWNER" in packet["script"]
+    assert "RECYCLABLE" in packet["script"]
     assert len(packet["scenes"]) == 5
-    assert packet["script"].strip()
-    assert "visual focus" not in packet["script"].lower()
-    assert 55 <= len(packet["script"].split()) <= 95
+    assert 60 <= len(packet["script"].split()) <= 100
+    assert "first," not in packet["script"].lower()
+    assert "then," not in packet["script"].lower()
+    assert AIValidator().validate_script(packet["script"])["valid"] is True
+
+
+def test_daily_story_bank_rotates_by_date():
+    first = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script(
+        "daily stickman studio update"
+    )
+    second = ScriptGenerator(today_provider=lambda: date(2026, 12, 29)).generate_script(
+        "daily stickman studio update"
+    )
+
+    assert first["concept"] == "The Cleaning Robot Fired Its Owner"
+    assert second["concept"] == "The Printer That Exposed Every Thought"
+    assert first["script"] != second["script"]
+
+
+def test_explicit_topics_select_relevant_story_templates():
+    printer = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script("printer")
+    phone = ScriptGenerator(today_provider=lambda: date(2026, 12, 28)).generate_script("phone notifications")
+
+    assert printer["concept"] == "The Printer That Exposed Every Thought"
+    assert phone["concept"] == "The Phone That Wouldn't Let Him Log Off"
+
+
+def test_generic_filler_is_rejected_by_story_validator():
+    weak = (
+        "Can this daily update be explained with one fast joke? "
+        "A huge problem appears out of nowhere. The quick fix looks clever. "
+        "One tiny mistake breaks everything. The twist hits hard. "
+        "The final move backfires in the worst possible way. "
+        "The final freeze-frame makes the whole thing feel like a joke with a twist."
+    )
+
+    result = AIValidator().validate_script(weak)
+
+    assert result["valid"] is False
+    assert "generic_story_filler" in result["errors"]
+    assert "not_enough_spoken_dialogue" in result["errors"]
