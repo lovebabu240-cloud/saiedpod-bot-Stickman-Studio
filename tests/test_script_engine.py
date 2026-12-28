@@ -26,3 +26,5 @@ def test_script_generator_handles_blank_topic():
     assert packet["topic"] == "stickman studio update"
     assert len(packet["scenes"]) == 5
     assert packet["script"].strip()
+    assert "visual focus" not in packet["script"].lower()
+    assert 55 <= len(packet["script"].split()) <= 95
