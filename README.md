@@ -42,9 +42,13 @@ A dry run renders the MP4 and narration but never uploads. The scheduled workflo
 
 ## Schedule and manual runs
 
-The production workflow runs daily at **3:00 PM IST** (`09:30 UTC`). GitHub Actions may start scheduled jobs a little later during periods of high platform load.
+The production workflow runs daily at **7:00 PM IST** (`13:30 UTC`). GitHub Actions may start scheduled jobs a little later during periods of high platform load.
 
 To run it manually, open **Actions → Stickman Studio Automation → Run workflow**. You can supply a topic and choose private, unlisted, or public visibility.
+
+## Maintenance agent
+
+A repo-level agent guide is available in `AGENTS.md`. It defines the channel-maintenance workflow, including upload timing, quality checks, and safe-edit rules.
 
 ## Validation
 
