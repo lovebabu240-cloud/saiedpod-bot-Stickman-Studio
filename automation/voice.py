@@ -48,7 +48,7 @@ class VoiceGenerator:
 
     def _apply_variant(self, profile: VoiceProfile) -> VoiceProfile:
         if profile.variant == 'energetic':
-            return VoiceProfile(profile.name, profile.language, 166, 56, 126, 2, 'energetic')
+            return VoiceProfile(profile.name, profile.language, 180, 56, 126, 2, 'energetic')
         if profile.variant == 'calm':
             return VoiceProfile(profile.name, profile.language, 148, 46, 112, 5, 'calm')
         if profile.variant == 'dramatic':
