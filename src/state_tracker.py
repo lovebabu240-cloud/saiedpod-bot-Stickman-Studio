@@ -1,15 +1,21 @@
+"""Simple pipeline state tracking for Stickman Studio."""
+
+from __future__ import annotations
+
 from dataclasses import dataclass, field
-from datetime import datetime
+from typing import List
 
 
 @dataclass
 class PipelineState:
+    """Track the status and ordered steps for a pipeline job."""
+
     job_id: str
     status: str = "queued"
-    steps: list = field(default_factory=list)
-    updated_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    steps: List[str] = field(default_factory=list)
 
-    def update(self, status, step):
+    def update(self, status: str, step: str | None = None) -> None:
+        """Update the current status and optionally append a step label."""
         self.status = status
-        self.steps.append(step)
-        self.updated_at = datetime.utcnow().isoformat()
+        if step:
+            self.steps.append(step)
