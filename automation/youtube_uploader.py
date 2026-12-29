@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
@@ -11,6 +12,7 @@ from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
@@ -46,6 +48,34 @@ class YouTubeUploader:
 
     def is_configured(self) -> bool:
         return all([self.client_id, self.client_secret, self.refresh_token])
+
+    @staticmethod
+    def _status_code(exc: Exception) -> int | None:
+        response = getattr(exc, "resp", None)
+        status = getattr(response, "status", None)
+        try:
+            return int(status)
+        except (TypeError, ValueError):
+            return None
+
+    @classmethod
+    def _is_transient_error(cls, exc: Exception) -> bool:
+        status = cls._status_code(exc)
+        if status in {429, 500, 502, 503, 504}:
+            return True
+
+        message = str(exc).lower()
+        transient_markers = (
+            "rate limit",
+            "quota exceeded",
+            "backend error",
+            "internal error",
+            "timeout",
+            "timed out",
+            "temporarily unavailable",
+            "connection reset",
+        )
+        return any(marker in message for marker in transient_markers)
 
     def _credentials(self) -> Credentials:
         if not self.is_configured():
@@ -93,10 +123,21 @@ class YouTubeUploader:
     def _service(self):
         return build("youtube", "v3", credentials=self._credentials())
 
-    def _resumable_upload(self, request):
+    def _resumable_upload(self, request, *, max_attempts: int = 5, base_delay: float = 1.5):
         response = None
+        attempt = 0
+        delay = base_delay
         while response is None:
-            status, response = request.next_chunk()
+            try:
+                status, response = request.next_chunk()
+            except (HttpError, OSError, TimeoutError, ConnectionError) as exc:
+                attempt += 1
+                if attempt >= max_attempts or not self._is_transient_error(exc):
+                    raise
+                time.sleep(delay)
+                delay = min(delay * 2.0, 15.0)
+                continue
+
             if status is not None:
                 print(f"Upload progress: {int(status.progress() * 100)}%")
         return response
