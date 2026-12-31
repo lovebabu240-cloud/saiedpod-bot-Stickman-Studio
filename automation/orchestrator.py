@@ -47,10 +47,14 @@ class ProductionOrchestrator:
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
-    def _run_once(self, topic: str, dry_run: bool) -> dict[str, Any]:
-        if not dry_run:
-            self.uploader.validate_credentials()
+    @staticmethod
+    def _has_youtube_secrets() -> bool:
+        return all(
+            (os.getenv(name) or "").strip()
+            for name in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
+        )
 
+    def _run_once(self, topic: str, dry_run: bool) -> dict[str, Any]:
         script_packet = self.script_generator.generate_script(topic, style="shorts")
         script_text = script_packet["script"]
 
@@ -71,12 +75,8 @@ class ProductionOrchestrator:
         voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
         voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
 
-        # Accept both the neural and offline narration paths so the pipeline can run
-        # without spending external API quota.
-        if voice_packet.get("status") not in {"generated", "generated_fallback"} or voice_packet.get("provider") not in {"edge_tts_neural", "espeak_ng_fallback"}:
-            raise RuntimeError(
-                f"Narration generation failed: {voice_packet.get('reason', 'unknown')}"
-            )
+        if voice_packet.get("status") not in {"generated", "generated_fallback"}:
+            raise RuntimeError(f"Narration generation failed: {voice_packet.get('reason', 'unknown')}")
 
         title = str(script_packet.get("title") or self._build_title(topic))[:100]
         description = self._build_description(topic, script_text, len(scenes))
@@ -93,18 +93,13 @@ class ProductionOrchestrator:
         render_quality = self.quality_checker.check_render(render_result, voice_packet)
         if not render_quality["passed"]:
             raise RuntimeError(
-                "Pre-upload video quality gate rejected the render: "
-                + ", ".join(render_quality["issues"])
+                "Pre-upload video quality gate rejected the render: " + ", ".join(render_quality["issues"])
             )
 
         privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
         if dry_run:
-            upload_result = {
-                "status": "skipped",
-                "privacy_status": privacy_status,
-                "reason": "dry_run",
-            }
-        else:
+            upload_result = {"status": "skipped", "privacy_status": privacy_status, "reason": "dry_run"}
+        elif self._has_youtube_secrets():
             upload_result = self.uploader.upload(
                 video_path=render_result["video_path"],
                 title=title,
@@ -112,6 +107,12 @@ class ProductionOrchestrator:
                 tags=tags,
                 privacy_status=privacy_status,
             )
+        else:
+            upload_result = {
+                "status": "skipped",
+                "privacy_status": privacy_status,
+                "reason": "missing_youtube_secrets",
+            }
 
         validation = self.quality_checker.check_text(script_text)
         return {
@@ -149,6 +150,4 @@ class ProductionOrchestrator:
                 last_error = exc
                 attempts.append({"attempt": attempt, "error": str(exc)})
 
-        raise RuntimeError(
-            f"Pipeline failed after 3 attempts. Last error: {last_error}. Attempts: {attempts}"
-        )
+        raise RuntimeError(f"Pipeline failed after 3 attempts. Last error: {last_error}. Attempts: {attempts}")
