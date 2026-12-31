@@ -29,9 +29,9 @@ class VideoRenderer:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
         return f"{slug[:60]}-{stamp}"
 
-    def _load_font(self, size: int) -> ImageFont.ImageFont:
+    def _load_font(self, size: int, bold: bool = False) -> ImageFont.ImageFont:
         try:
-            return ImageFont.truetype("DejaVuSans.ttf", size=size)
+            return ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size=size)
         except OSError:
             return ImageFont.load_default()
 
@@ -88,12 +88,6 @@ class VideoRenderer:
             y = int(height * 0.06 + i * 0.12 * height)
             draw.ellipse((int(width * 0.05), y - 300, int(width * 0.95), y + 320), fill=(*mid, max(10, alpha)))
 
-        # subtle horizon glow
-        glow_shift = int(math.sin(progress * math.tau) * (18 + 14 * energy))
-        draw.ellipse((width // 2 - 340 + glow_shift, int(height * 0.58), width // 2 + 340 + glow_shift, int(height * 0.97)), fill=(*accent, int(32 + 34 * energy)))
-        draw.rounded_rectangle((34, 26, width - 34, 206), radius=42, fill=(18, 22, 34, 238), outline=(255, 255, 255, 28), width=2)
-        draw.rounded_rectangle((48, 236, 614, 1026), radius=40, fill=(18, 21, 34, 218), outline=(255, 255, 255, 18), width=2)
-        draw.rounded_rectangle((48, 1038, width - 48, height - 72), radius=48, fill=(10, 12, 18, 248), outline=(255, 255, 255, 18), width=2)
 
     def _draw_stickman(
         self,
@@ -192,66 +186,32 @@ class VideoRenderer:
         return None
 
     def _draw_captions(self, draw: ImageDraw.ImageDraw, captions: list[dict], current_time: float) -> None:
-        if not captions:
-            return
-
-        width, height = self.size
-        current_index = self._current_caption_index(captions, current_time)
+        current_index = self._current_caption_index(captions, current_time) if captions else None
         if current_index is None:
             return
 
-        # Show only recent context through the active word.
-        start_index = max(0, current_index - 4)
-        window = captions[start_index : current_index + 1]
-
-        box_left = 58
-        box_top = height - 320
-        box_right = width - 58
-        box_bottom = height - 82
-        draw.rounded_rectangle(
-            (box_left, box_top, box_right, box_bottom),
-            radius=34,
-            fill=(0, 0, 0, 190),
-            outline=(255, 255, 255, 55),
-            width=2,
-        )
-
-        label_font = self._load_font(24)
-        word_font = self._load_font(48)
-        draw.text((box_left + 28, box_top + 18), "LIVE CAPTIONS", font=label_font, fill=(170, 195, 255, 255))
-
-        x = box_left + 30
-        y = box_top + 82
-        line_height = 62
-        max_x = box_right - 30
-        for token_index, token in enumerate(window, start=start_index):
+        size = 4  # words on screen at once
+        start = current_index - current_index % size
+        font = self._load_font(72, bold=True)
+        lines: list[list[tuple[int, str, int]]] = [[]]
+        line_width = 0
+        for index, token in enumerate(captions[start : start + size], start=start):
             word = str(token.get("word", "")).strip()
-            if not word:
-                continue
-            bbox = draw.textbbox((0, 0), word, font=word_font)
-            word_width = bbox[2] - bbox[0]
-            if x + word_width > max_x:
-                x = box_left + 30
-                y += line_height
-            if y + 54 > box_bottom - 12:
-                if token_index == current_index:
-                    x = box_left + 30
-                    y = box_top + 82
-                else:
-                    continue
+            word_width = int(draw.textlength(word, font=font))
+            if lines[-1] and line_width + word_width > 900:
+                lines.append([])
+                line_width = 0
+            lines[-1].append((index, word, word_width))
+            line_width += word_width + 26
 
-            if token_index == current_index:
-                draw.rounded_rectangle(
-                    (x - 8, y - 5, x + word_width + 10, y + 54),
-                    radius=14,
-                    fill=(255, 220, 100, 235),
-                )
-                text_fill = (20, 22, 30, 255)
-            else:
-                text_fill = (245, 245, 248, 255)
-
-            draw.text((x, y), word, font=word_font, fill=text_fill)
-            x += word_width + 22
+        y = 1340
+        for line in lines:
+            x = (self.size[0] - sum(w for _, _, w in line) - 26 * (len(line) - 1)) // 2
+            for index, word, word_width in line:
+                fill = (255, 220, 100, 255) if index == current_index else (250, 250, 252, 255)
+                draw.text((x, y), word, font=font, fill=fill, stroke_width=6, stroke_fill=(0, 0, 0, 255))
+                x += word_width + 26
+            y += 96
 
     def _draw_vacuum_robot(self, draw: ImageDraw.ImageDraw, cx: int = 330, cy: int = 1390) -> None:
         """Draw a clearly recognizable compact robot vacuum."""
@@ -441,62 +401,24 @@ class VideoRenderer:
 
         self._draw_background(image, draw, progress, energy, beat)
 
-        title_font = self._load_font(42)
-        body_font = self._load_font(34)
-        small_font = self._load_font(22)
-        label_font = self._load_font(25)
+        title_font = self._load_font(58, bold=True)
+        for line_index, line in enumerate(self._wrap_text(title, width=26)[:2]):
+            x = (self.size[0] - int(draw.textlength(line, font=title_font))) // 2
+            draw.text((x, 230 + line_index * 76), line, font=title_font,
+                      fill=(255, 255, 255, 255), stroke_width=4, stroke_fill=(0, 0, 0, 255))
 
-        # Top banner: wrap the full title and keep metadata outside the badge.
-        scene_title = str(scene.get("title") or f"Scene {scene_index}")
-        title_lines = self._wrap_text(title, width=27)[:2]
-        for line_index, line in enumerate(title_lines):
-            draw.text((80, 48 + line_index * 48), line, fill=(255, 255, 255, 255), font=title_font)
-        draw.text(
-            (80, 156),
-            f"SCENE {scene_index:02d}/{scene_total:02d} · {camera}",
-            fill=(155, 190, 255, 255),
-            font=small_font,
-        )
-        beat_label = beat.upper() if beat else "STORY"
-        draw.rounded_rectangle(
-            (826, 52, 1002, 132),
-            radius=26,
-            fill=(255, 220, 100, 52),
-            outline=(255, 220, 100, 120),
-            width=2,
-        )
-        badge_text = beat_label[:12]
-        badge_bbox = draw.textbbox((0, 0), badge_text, font=label_font)
-        badge_width = badge_bbox[2] - badge_bbox[0]
-        badge_x = 826 + (176 - badge_width) // 2
-        draw.text((badge_x, 78), badge_text, fill=(24, 29, 42, 255), font=label_font)
-        draw.text((850, 158), f"{current_time:04.1f}s", fill=(200, 210, 230, 255), font=small_font)
-        draw.text((80, 258), scene_title[:36], fill=(255, 220, 100, 255), font=body_font)
-
-        y = 326
-        # Visual focus is renderer metadata, not explanatory on-screen copy.
-        display_description = str(description or "").split("Visual focus:", 1)[0].strip()
-        for line in self._wrap_text(display_description, width=24)[:10]:
-            draw.text((82, y), line, fill=(236, 238, 248, 255), font=body_font)
-            y += 52
-
-        footer = scene.get("actions") or scene.get("characters") or []
-        footer_text = ", ".join(str(item) for item in footer) if footer else "Original Stickman Studio animation"
-        draw.text((82, 940), footer_text[:48], fill=(160, 170, 190, 255), font=small_font)
-        draw.text((82, 985), (mood[:42] if mood else "Zero-cost cinematic edit"), fill=(145, 160, 190, 255), font=small_font)
-
-        # stage and glow
-        stage_top = 1040
-        draw.rounded_rectangle((54, stage_top, 1026, 1604), radius=56, fill=(12, 14, 20, 255), outline=(255, 255, 255, 18), width=2)
+        # Characters and props are drawn on their own layer, then enlarged.
+        stage = Image.new("RGBA", self.size, (0, 0, 0, 0))
+        stage_draw = ImageDraw.Draw(stage)
+        scene_title = str(scene.get("title") or "")
         actor_x = int(self.size[0] * 0.69)
         actor_ground = int(self.size[1] * 0.785)
         if scene_title.lower() != "promotion to trash":
-            draw.ellipse(
+            stage_draw.ellipse(
                 (actor_x - 118, actor_ground - 18, actor_x + 118, actor_ground + 18),
-                fill=(62, 85, 140, int(28 + 20 * energy)),
+                fill=(62, 85, 140, 90),
             )
-        self._draw_scene_prop(draw, scene)
-        draw.line((90, 1568, 990, 1568), fill=(255, 255, 255, 38), width=3)
+        self._draw_scene_prop(stage_draw, scene)
 
         x_shift = 18 * math.sin(progress * math.tau * energy)
         y_shift = 10 * math.cos(progress * math.tau * (1.0 + energy * 0.35))
@@ -507,7 +429,7 @@ class VideoRenderer:
             shake += 2.3
 
         self._draw_stickman(
-            draw,
+            stage_draw,
             progress,
             energy,
             beat,
@@ -517,17 +439,13 @@ class VideoRenderer:
             scene=scene,
         )
 
-        # progress ribbon and timestamps
-        ribbon_x = 82
-        ribbon_y = 1538
-        draw.rounded_rectangle((ribbon_x, ribbon_y, 1000, ribbon_y + 18), radius=9, fill=(255, 255, 255, 24))
-        draw.rounded_rectangle(
-            (ribbon_x, ribbon_y, ribbon_x + int(918 * progress), ribbon_y + 18),
-            radius=9,
-            fill=(255, 220, 100, 210),
-        )
-        draw.text((82, 1567), "SCENE PROGRESS", fill=(160, 175, 205, 255), font=small_font)
+        punch_in = beat in {"twist", "punchline"} or any(t in camera for t in ("zoom", "push"))
+        scale = 1.27 + (0.07 * progress if punch_in else 0.02 * math.sin(progress * math.tau))
+        crop = stage.crop((130, 1080, 950, 1540))
+        crop = crop.resize((int(crop.width * scale), int(crop.height * scale)), Image.LANCZOS)
+        image.alpha_composite(crop, ((self.size[0] - crop.width) // 2, 960 - crop.height // 2))
 
+        draw = ImageDraw.Draw(image)
         self._draw_captions(draw, captions, current_time)
 
         vignette = Image.new("RGBA", self.size, (0, 0, 0, 0))

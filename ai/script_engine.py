@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
+
+from ai.gemini_writer import write_story
+from ai.validators import AIValidator
+from automation import history
 
 
 @dataclass(frozen=True)
@@ -551,9 +556,51 @@ class ScriptGenerator:
             "dialogue": list(beat.dialogue),
         }
 
+    def _new_story(self, used: set[str]) -> StoryConcept | None:
+        """Ask Gemini for a new story; any failure falls back to the local bank."""
+        if not os.getenv("GEMINI_API_KEY"):
+            return None
+        avoid = [item["title"] for item in history.load()][-60:]
+        for attempt in range(3):
+            try:
+                story = write_story(avoid)
+                title = str(story["title"]).strip()[:90]
+                if history.normalise(title) in used:
+                    raise ValueError("repeated title")
+                names = ("hook", "goal", "escalation", "twist", "punchline")
+                sounds = ("whoosh", "tap", "stutter", "record-scratch", "impact")
+                beats = tuple(
+                    self._beat(
+                        str(b["title"]), str(b["narration"]), str(b["description"]), str(b["visual_focus"]),
+                        tuple(str(a) for a in b["actions"]), str(b["camera"]), name, str(b["mood"]),
+                        str(b["caption"]), sound, "smash cut", 6,
+                    )
+                    for b, name, sound in zip(story["beats"], names, sounds)
+                )
+                check = AIValidator().validate_script(" ".join(beat.narration.strip() for beat in beats))
+                if not check["valid"]:
+                    raise ValueError(f"story rejected: {check['errors']}")
+                return StoryConcept("gemini", title, "comedy", title, (), beats)
+            except Exception as exc:  # network, quota or bad output
+                print(f"Gemini story attempt {attempt + 1} failed: {exc}")
+        return None
+
     def generate_script(self, topic: str, style: str = "shorts") -> dict[str, Any]:
         topic = self._topic_core(topic)
-        concept, ranked = self._pick_concept(topic)
+        used = history.used_titles()
+        written = self._new_story(used)
+        if written is not None:
+            concept, ranked, provider = written, [], "gemini"
+        else:
+            concept, ranked = self._pick_concept(topic)
+            provider = "local-story-engine"
+            if history.normalise(concept.title) in used:
+                fresh = [s for s in self._stories if history.normalise(s.title) not in used]
+                if not fresh:
+                    raise RuntimeError(
+                        "No unused story left. Add a GEMINI_API_KEY secret or add stories to ai/script_engine.py."
+                    )
+                concept, ranked = fresh[0], []
         scenes = [self._scene_packet(index, beat) for index, beat in enumerate(concept.beats, start=1)]
         script = " ".join(beat.narration.strip() for beat in concept.beats)
         return {
@@ -568,7 +615,7 @@ class ScriptGenerator:
             "scenes": scenes,
             "story_arc": ["hook", "goal", "escalation", "twist", "punchline"],
             "estimated_duration_seconds": sum(scene["duration_seconds"] for scene in scenes),
-            "provider": "local-story-engine",
+            "provider": provider,
             "status": "generated_local",
             "ranked_concepts": ranked,
         }

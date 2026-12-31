@@ -21,7 +21,8 @@ on:
     - cron: "30 13 * * *"
 
 permissions:
-  contents: read
+  contents: write
+  issues: write
 
 concurrency:
   group: stickman-studio-production
@@ -37,6 +38,7 @@ jobs:
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
       YOUTUBE_PRIVACY_STATUS: ${{ github.event.inputs.privacy_status || secrets.YOUTUBE_PRIVACY_STATUS || 'private' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       VOICE_ENGINE: kokoro
       KOKORO_VOICE: af_heart
       KOKORO_LANG: en-us
@@ -70,6 +72,18 @@ jobs:
           pip install -r requirements.txt
       - name: Generate, render, and upload video
         run: python run.py
+      - name: Remember the published story
+        if: success()
+        run: |
+          git config user.name "stickman-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/history.json
+          git diff --cached --quiet || (git commit -m "Record published story" && git pull --rebase && git push)
+      - name: Alert on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Daily video failed $(date -u +%F)" --body "See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Save generated artifacts
         if: always()
         uses: actions/upload-artifact@v4

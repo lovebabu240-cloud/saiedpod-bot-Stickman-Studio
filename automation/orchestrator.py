@@ -13,6 +13,7 @@ from ai.quality import QualityChecker
 from ai.scene_planner import ScenePlanner
 from ai.script_engine import ScriptGenerator
 from ai.validators import AIValidator
+from automation import history
 from automation.audio_design import AudioDesigner
 from automation.voice import VoiceGenerator, VoiceProfile
 from automation.video_renderer import VideoRenderer
@@ -45,19 +46,10 @@ class ProductionOrchestrator:
         concept: str | None = None,
         angle: str | None = None,
     ) -> str:
-        timestamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
-        return (
-            f'Automated Stickman Studio video about {topic}.\n\n'
-            f'Concept: {concept or topic}\n'
-            f'Angle: {angle or "shorts"}\n'
-            f'Scenes: {scene_count}\n'
-            f'Generated: {timestamp}\n\n'
-            f'Script:\n{script[:1500]}\n\n'
-            '#StickmanStudio #Animation #Shorts'
-        )
+        return f'{concept or topic}\n\nA new stickman comedy short.\n\n#Shorts #Stickman #Animation'
 
     def _build_tags(self, topic: str) -> list[str]:
-        base_tags = ['stickman studio', 'animation', 'youtube shorts']
+        base_tags = ['stickman', 'stickman animation', 'funny animation', 'shorts']
         topic_tags = [tag.strip().lower() for tag in topic.replace('/', ' ').split() if tag.strip()]
         return list(dict.fromkeys(base_tags + topic_tags[:8]))
 
@@ -431,7 +423,7 @@ class ProductionOrchestrator:
         )
 
         description = self._build_description(topic, script_text, len(scenes), concept=concept, angle=angle)
-        tags = self._build_tags(topic)
+        tags = self._build_tags(concept)
         caption_timeline = self._build_caption_timeline(script_text, scenes)
 
         render_result = self.renderer.render(
@@ -466,6 +458,9 @@ class ProductionOrchestrator:
                 tags=tags,
                 privacy_status=privacy_status,
             )
+
+        if upload_result['status'] == 'uploaded':
+            history.record(concept, upload_result['video_id'])
 
         pipeline_status = 'completed' if upload_result['status'] == 'uploaded' else 'rendered_upload_skipped'
         return {
