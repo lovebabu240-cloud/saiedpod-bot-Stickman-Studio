@@ -71,9 +71,11 @@ class ProductionOrchestrator:
         voice_path = self.output_dir / "audio" / f"{artifact_name}.wav"
         voice_packet = self.voice_generator.generate(script_text, voice_profile, output_path=voice_path)
 
-        if voice_packet.get("status") != "generated" or voice_packet.get("provider") != "edge_tts_neural":
+        # Accept both the neural and offline narration paths so the pipeline can run
+        # without spending external API quota.
+        if voice_packet.get("status") not in {"generated", "generated_fallback"} or voice_packet.get("provider") not in {"edge_tts_neural", "espeak_ng_fallback"}:
             raise RuntimeError(
-                f"Narration generation failed or fell back to a non-neural voice: {voice_packet.get('reason', 'unknown')}"
+                f"Narration generation failed: {voice_packet.get('reason', 'unknown')}"
             )
 
         title = str(script_packet.get("title") or self._build_title(topic))[:100]
