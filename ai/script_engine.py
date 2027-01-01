@@ -67,16 +67,17 @@ class ScriptGenerator:
                     "role": "system",
                     "content": (
                         "Write a short family-friendly comedy story for a stickman animation channel. "
-                        "The story must be easy to animate scene-by-scene and must end cleanly."
+                        "The story must be easy to animate scene-by-scene, must end cleanly, and must create a strong retention hook."
                     ),
                 },
                 {
                     "role": "user",
                     "content": (
                         f"Topic: {topic}\nStyle: {style}\n"
-                        "Write 90-110 spoken words with: a strong hook in the first line, "
-                        "two escalation beats, clear visual actions, and a complete ending. "
-                        "Do not end mid-sentence. Avoid filler. Return JSON with keys title and script only."
+                        "Write 92-110 spoken words with: a strong hook in the first line, "
+                        "a clear visual beat every sentence, two escalation beats, one surprise, and a complete ending. "
+                        "Make each sentence easy to animate. Use natural dialogue. Do not end mid-sentence. "
+                        "Avoid filler and avoid meta references to automation. Return JSON with keys title and script only."
                     ),
                 },
             ],
