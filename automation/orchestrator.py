@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+import re
 from pathlib import Path
 from typing import Any
 
@@ -28,24 +28,34 @@ class ProductionOrchestrator:
         self.renderer = VideoRenderer(output_dir=self.output_dir / "videos")
         self.uploader = YouTubeUploader()
 
-    def _build_title(self, topic: str) -> str:
+    def _build_title(self, topic: str, script_title: str | None = None) -> str:
         topic = topic.strip().rstrip(".")
-        return f"Stickman Studio: {topic[:70]}"
+        base = script_title.strip() if script_title else f"Stickman: {topic[:60]}"
+        return base[:95]
 
-    def _build_description(self, topic: str, script: str, scene_count: int) -> str:
-        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    def _build_description(self, topic: str, title: str, scene_count: int) -> str:
+        cleaned_topic = topic.strip().rstrip(".")
         return (
-            f"Animated Stickman Studio Short about {topic}.\n\n"
-            f"Scenes: {scene_count}\n"
-            f"Generated: {timestamp}\n\n"
-            f"Story:\n{script[:1500]}\n\n"
-            "#StickmanStudio #Animation #Shorts"
+            f"{title}\n\n"
+            f"A fast stickman Short about {cleaned_topic}.\n"
+            f"Scene count: {scene_count}\n\n"
+            "Built for Shorts pacing: a strong hook, rising chaos, and a clean ending.\n"
+            "Watch the full story and follow for more daily stickman chaos.\n\n"
+            "#shorts #stickman #animation #comedy"
         )
 
     def _build_tags(self, topic: str) -> list[str]:
-        base_tags = ["stickman studio", "animation", "youtube shorts", "stickman comedy"]
+        base_tags = [
+            "stickman animation",
+            "youtube shorts",
+            "shorts comedy",
+            "animated story",
+            "stickman comedy",
+        ]
         topic_tags = [tag.strip().lower() for tag in topic.replace("/", " ").split() if tag.strip()]
-        return list(dict.fromkeys(base_tags + topic_tags[:8]))
+        cleaned = [re.sub(r"[^a-z0-9]+", "", tag) for tag in topic_tags]
+        cleaned = [tag for tag in cleaned if tag]
+        return list(dict.fromkeys(base_tags + cleaned[:8]))
 
     @staticmethod
     def _has_youtube_secrets() -> bool:
@@ -65,6 +75,8 @@ class ProductionOrchestrator:
         scenes = self.scene_planner.plan(script_text)
         if len(scenes) < 12:
             raise ValueError(f"Scene planner produced only {len(scenes)} shots; at least 12 are required.")
+        if not any(scene.get("is_final") for scene in scenes):
+            raise ValueError("Scene planner did not produce a final ending scene.")
 
         artifact_name = self.renderer.make_output_name(topic)
         voice_profile = VoiceProfile(
@@ -78,8 +90,8 @@ class ProductionOrchestrator:
         if voice_packet.get("status") not in {"generated", "generated_fallback"}:
             raise RuntimeError(f"Narration generation failed: {voice_packet.get('reason', 'unknown')}")
 
-        title = str(script_packet.get("title") or self._build_title(topic))[:100]
-        description = self._build_description(topic, script_text, len(scenes))
+        title = self._build_title(topic, str(script_packet.get("title") or ""))
+        description = self._build_description(topic, title, len(scenes))
         tags = self._build_tags(topic)
         render_result = self.renderer.render(
             title=title,
@@ -96,7 +108,10 @@ class ProductionOrchestrator:
                 "Pre-upload video quality gate rejected the render: " + ", ".join(render_quality["issues"])
             )
 
-        privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "private").strip().lower()
+        privacy_status = (os.getenv("YOUTUBE_PRIVACY_STATUS") or "public").strip().lower()
+        if privacy_status not in {"private", "unlisted", "public"}:
+            privacy_status = "public"
+
         if dry_run:
             upload_result = {"status": "skipped", "privacy_status": privacy_status, "reason": "dry_run"}
         elif self._has_youtube_secrets():
