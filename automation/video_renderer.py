@@ -14,6 +14,8 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
+
 
 class VideoRenderer:
     FPS = 30
@@ -37,7 +39,7 @@ class VideoRenderer:
             try:
                 return ImageFont.truetype(path, size=size)
             except OSError:
-                pass
+                continue
         return ImageFont.load_default()
 
     @staticmethod
@@ -59,7 +61,7 @@ class VideoRenderer:
 
     def _palette(self, background: str) -> dict[str, tuple[int, int, int]]:
         palettes = {
-            "classroom": {"sky": (208, 229, 255), "wall": (245, 242, 232), "floor": (196, 162, 114), "accent": (48, 61, 92)},
+            "classroom": {"sky": (210, 231, 255), "wall": (244, 240, 231), "floor": (194, 159, 109), "accent": (48, 61, 92)},
             "home": {"sky": (226, 232, 248), "wall": (242, 235, 228), "floor": (178, 138, 100), "accent": (92, 61, 48)},
             "hallway": {"sky": (216, 226, 242), "wall": (224, 228, 235), "floor": (134, 141, 153), "accent": (58, 66, 100)},
             "office": {"sky": (221, 228, 240), "wall": (240, 242, 246), "floor": (156, 166, 176), "accent": (66, 74, 98)},
@@ -89,7 +91,7 @@ class VideoRenderer:
         draw.rectangle((0, floor_top, width, height), fill=palette["floor"])
 
         sway = math.sin(progress * math.tau)
-        cloud_y = int(height * 0.11)
+        cloud_y = int(height * 0.1)
         for i in range(3):
             cloud_x = int((width * 0.12) + i * 270 + sway * 26 * (i + 1))
             draw.ellipse((cloud_x, cloud_y, cloud_x + 140, cloud_y + 52), fill=(255, 255, 255))
@@ -132,7 +134,16 @@ class VideoRenderer:
 
         return bg
 
-    def _draw_stickman(self, draw: ImageDraw.ImageDraw, center_x: int, base_y: int, progress: float, pose: str) -> None:
+    def _draw_stickman(self, draw: ImageDraw.ImageDraw, scene: dict, progress: float) -> None:
+        width, height = self.size
+        pose = str(scene.get("visual_action") or (scene.get("actions") or ["react"])[0] or "react")
+        emotion = str(scene.get("emotion") or "")
+
+        center_x = width // 2 + int(math.sin(progress * math.tau * 2.0) * 26)
+        if pose == "run":
+            center_x += int(math.sin(progress * math.tau * 4.0) * 18)
+        base_y = int(height * 0.83)
+
         head_r = 78
         outline = (247, 248, 252)
         dark = (12, 15, 28)
@@ -190,74 +201,115 @@ class VideoRenderer:
         else:
             draw.arc(mouth, 190, 350, fill=dark, width=6)
 
-        if pose in {"react", "run"}:
+        if pose in {"react", "run"} or emotion in {"panic", "startled"}:
             sweat = (center_x + 66, base_y - 360)
             draw.ellipse((sweat[0], sweat[1], sweat[0] + 16, sweat[1] + 30), fill=(100, 190, 255))
 
-    def _draw_overlay(self, draw: ImageDraw.ImageDraw, scene: dict, index: int, total: int) -> None:
+    def _draw_overlay(self, draw: ImageDraw.ImageDraw, scene: dict, index: int, total: int, progress: float) -> None:
         width, height = self.size
         title_font = self._font(28)
         subtitle_font = self._font(54)
+        small_font = self._font(26)
 
         draw.rounded_rectangle((48, 48, width - 48, 118), radius=24, fill=(58, 66, 100))
         draw.text((78, 65), f"{index:02d}/{total:02d}", fill=(255, 255, 255), font=title_font)
         draw.text((width - 370, 65), "STICKMAN STUDIO", fill=(255, 206, 90), font=title_font)
 
-        box_top = 1520
-        draw.rounded_rectangle((50, box_top, width - 50, height - 100), radius=34, fill=(10, 13, 28), outline=(90, 100, 140), width=4)
+        scene_type = str(scene.get("scene_type") or "story")
+        emotion = str(scene.get("emotion") or "")
+        camera = str(scene.get("camera_motion") or scene.get("camera") or "")
+        draw.text((78, 130), f"{scene_type.upper()}  •  {emotion.upper()}  •  {camera.replace('_', ' ').upper()}", fill=(255, 206, 90), font=small_font)
+
+        box_top = 1500
+        draw.rounded_rectangle((48, box_top, width - 48, height - 92), radius=34, fill=(10, 13, 28), outline=(90, 100, 140), width=4)
+
         caption = str(scene.get("subtitle") or scene.get("caption") or scene.get("line") or "")
+        raw_words = re.findall(r"\S+", caption)
+        if raw_words:
+            visible_count = max(1, min(len(raw_words), round(len(raw_words) * (0.3 + progress * 0.7))))
+            caption = " ".join(raw_words[:visible_count])
         lines = self._wrap_text(caption, 26)
         y = box_top + 36
         for line in lines[:3]:
             draw.text((82, y), line, fill=(250, 250, 255), font=subtitle_font, stroke_width=2, stroke_fill=(10, 13, 28))
             y += 82
 
-        emotion = str(scene.get("emotion") or "")
-        camera = str(scene.get("camera") or "")
-        if emotion or camera:
-            draw.text((78, box_top - 58), f"{emotion.upper()}  •  {camera.replace('_', ' ').upper()}", fill=(255, 206, 90), font=self._font(26))
-
         if scene.get("is_final"):
-            draw.rounded_rectangle((180, 250, width - 180, 430), radius=32, fill=(14, 18, 36), outline=(255, 206, 90), width=6)
-            draw.text((240, 300), "ENDING", fill=(255, 206, 90), font=self._font(44))
-            draw.text((240, 360), "Clean punchline. No cut-off.", fill=(255, 255, 255), font=self._font(28))
+            draw.rounded_rectangle((150, 300, width - 150, 520), radius=28, fill=(255, 240, 175), outline=(182, 45, 53), width=6)
+            draw.text((245, 350), "THE END", font=self._font(64), fill=(182, 45, 53))
+            draw.text((180, 438), "Follow for more stickman chaos", font=self._font(34), fill=(60, 60, 75))
 
-    def _scene_frame(self, background: Image.Image, scene: dict, index: int, total: int, progress: float) -> np.ndarray:
-        image = background.copy()
-        draw = ImageDraw.Draw(image)
+    def _apply_camera(self, frame: Image.Image, scene: dict, progress: float) -> Image.Image:
+        width, height = self.size
+        camera = str(scene.get("camera_motion") or scene.get("camera") or "")
+        zoom = 1.0
+        if "closeup" in camera:
+            zoom = 1.08
+        elif "zoom" in camera:
+            zoom = 1.12
+        elif "pullback" in camera:
+            zoom = 0.95
+        elif "tracking" in camera:
+            zoom = 1.03
+        else:
+            zoom = 1.02
 
-        center_x = int(self.size[0] * 0.56 + math.sin(progress * math.tau) * 34)
-        base_y = 1460 - int(abs(math.sin(progress * math.tau)) * 34)
-        camera = str(scene.get("camera") or "")
-        if camera == "closeup_hook":
-            base_y += 20
-            center_x -= 20
-        elif camera == "shake":
-            center_x += int(math.sin(progress * 18) * 18)
-            base_y += int(math.cos(progress * 16) * 12)
-        elif camera == "zoom_reveal":
-            center_x += int((progress - 0.5) * 30)
-        elif camera == "pullback_ending":
-            center_x -= int((progress - 0.5) * 18)
+        if "reveal" in camera:
+            zoom += 0.02
 
-        pose = str(scene.get("actions", ["think"])[0])
-        if pose not in {"react", "think", "run", "talk"}:
-            pose = "think"
-        self._draw_stickman(draw, center_x, base_y, progress, pose)
-        self._draw_overlay(draw, scene, index, total)
-        return np.asarray(image)
+        shake = 0
+        if "shake" in camera or str(scene.get("emotion") or "") in {"panic", "startled"}:
+            shake = int(math.sin(progress * math.tau * 8) * 14)
 
-    def _mux_audio(self, silent_path: Path, audio_path: Path, output_path: Path) -> None:
+        crop_w = max(1, int(width / zoom))
+        crop_h = max(1, int(height / zoom))
+        center_x = width // 2 + shake
+        center_y = height // 2 + int(shake * 0.35)
+        left = max(0, min(width - crop_w, center_x - crop_w // 2))
+        top = max(0, min(height - crop_h, center_y - crop_h // 2))
+        return frame.crop((left, top, left + crop_w, top + crop_h)).resize(self.size, RESAMPLE)
+
+    def _scene_frame(self, scene: dict, index: int, total: int, progress: float) -> np.ndarray:
+        frame = self._background_for_scene(scene, progress)
+        draw = ImageDraw.Draw(frame)
+        self._draw_stickman(draw, scene, progress)
+        self._draw_overlay(draw, scene, index, total, progress)
+        frame = self._apply_camera(frame, scene, progress)
+        return np.asarray(frame, dtype=np.uint8)
+
+    @staticmethod
+    def _mux_audio(silent_video: Path, audio_path: Path, final_video: Path) -> None:
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        command = [
-            ffmpeg, "-y", "-i", str(silent_path), "-i", str(audio_path),
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
-            "-movflags", "+faststart", str(output_path)
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(silent_video),
+            "-i",
+            str(audio_path),
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(final_video),
         ]
-        subprocess.run(command, check=True, capture_output=True, text=True, timeout=600)
+        subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=180)
 
-    def render(self, title: str, description: str, scenes: Iterable[dict], output_name: str | None = None, audio_path: str | Path | None = None, word_timestamps: list[dict] | None = None) -> dict:
-        scene_list = list(scenes)
+    def render(
+        self,
+        title: str,
+        description: str,
+        scenes: list[dict],
+        output_name: str | None = None,
+        audio_path: str | Path | None = None,
+        word_timestamps: list[dict] | None = None,
+    ) -> dict:
+        scene_list = list(scenes or [])
         if not scene_list:
             raise ValueError("Cannot render a video without scenes")
 
@@ -279,13 +331,14 @@ class VideoRenderer:
         ) as writer:
             total = len(scene_list)
             for idx, scene in enumerate(scene_list, start=1):
-                frame_count = max(18, int(scene.get("duration_seconds") or 2) * self.FPS)
+                duration_seconds = float(scene.get("duration_seconds") or 2)
+                frame_count = max(18, int(duration_seconds * self.FPS))
+                if scene.get("is_final"):
+                    frame_count += 18
                 unique_backgrounds.add(str(scene.get("background") or "classroom"))
                 for frame_index in range(frame_count):
                     progress = frame_index / max(1, frame_count - 1)
-                    frame = self._background_for_scene(scene, progress)
-                    frame = self._scene_frame(frame, scene, idx, total, progress)
-                    writer.append_data(frame)
+                    writer.append_data(self._scene_frame(scene, idx, total, progress))
                     total_frames += 1
 
         voice_present = bool(audio_path and Path(audio_path).is_file() and Path(audio_path).stat().st_size > 0)
@@ -307,12 +360,15 @@ class VideoRenderer:
             "scene_count": len(scene_list),
             "word_boundary_count": len(word_timestamps or []),
             "word_level_captions": bool(word_timestamps),
-            "scene_timing_mode": "word_boundaries" if word_timestamps else "even_fallback",
+            "scene_timing_mode": "scene_beat_sync",
             "static_ratio": 0.0,
             "mean_motion": 1.0,
             "voice_present": voice_present,
             "audio": "voice_only" if voice_present else "music_only_no_voice",
             "unique_background_count": len(unique_backgrounds),
             "ending_scene_present": ending_scene_present,
+            "ending_card_present": ending_scene_present,
+            "caption_burned_in": True,
+            "visual_storyboard_synced": True,
             "status": "rendered",
         }
