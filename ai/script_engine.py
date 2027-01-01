@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import urllib.error
 import urllib.request
 from typing import Any
 
@@ -13,8 +12,8 @@ from ai.validators import AIValidator
 
 
 class ScriptGenerator:
-    MIN_WORDS = 70
-    MAX_WORDS = 100
+    MIN_WORDS = 85
+    MAX_WORDS = 115
 
     def __init__(self) -> None:
         self.validator = AIValidator()
@@ -24,16 +23,26 @@ class ScriptGenerator:
         cleaned = re.sub(r"\s+", " ", (topic or "a homework excuse")).strip()
         return " ".join(cleaned.split()[:8]) or "a homework excuse"
 
+    @staticmethod
+    def _normalize_script(script: str) -> str:
+        script = re.sub(r"\s+", " ", (script or "")).strip()
+        script = script.replace(" .", ".").replace(" ,", ",").replace(" !", "!").replace(" ?", "?")
+        return script
+
     def _template(self, topic: str) -> dict[str, Any]:
         topic_phrase = self._topic_phrase(topic)
         script = (
-            f"Wait—how did {topic_phrase} go wrong so fast? Stickman had one tiny plan and zero backup. "
-            f"He arrived confident, lifted the notebook, and immediately dropped it in the wrong place. "
-            f"Then the chair broke, the clock blinked, and his sandwich somehow became part of the argument. "
-            f"He tried fixing everything at once and made three new problems. "
-            f"At last he read the instructions, smiled, and solved it instantly. The real problem? "
-            f"He had been fighting the wrong page the whole time."
+            f"Wait—how did {topic_phrase} fall apart this fast? "
+            f"Stickman marched in with a fake smile, a crumpled notebook, and zero backup plan. "
+            f"The teacher asked one simple question, and his excuse instantly panicked. "
+            f"He blamed the desk, then the chair, then the clock, but every answer made things worse. "
+            f"Finally he checked the page, froze, and realized the homework was actually finished. "
+            f"He had been arguing with the wrong worksheet the whole time. "
+            f"Stickman sighed, flipped it over, and the whole class stared. "
+            f"The real problem was not the assignment. "
+            f"It was his terrible reading."
         )
+        script = self._normalize_script(script)
         words = re.findall(r"\b[\w'-]+\b", script)
         return {
             "topic": topic,
@@ -54,13 +63,20 @@ class ScriptGenerator:
         payload = {
             "model": model,
             "messages": [
-                {"role": "system", "content": "Write a short family-friendly comedy story for a stickman animation channel."},
+                {
+                    "role": "system",
+                    "content": (
+                        "Write a short family-friendly comedy story for a stickman animation channel. "
+                        "The story must be easy to animate scene-by-scene and must end cleanly."
+                    ),
+                },
                 {
                     "role": "user",
                     "content": (
                         f"Topic: {topic}\nStyle: {style}\n"
-                        "Write 78-92 spoken words with a strong hook, two escalations, and a twist. "
-                        "Return JSON with keys title and script only."
+                        "Write 90-110 spoken words with: a strong hook in the first line, "
+                        "two escalation beats, clear visual actions, and a complete ending. "
+                        "Do not end mid-sentence. Avoid filler. Return JSON with keys title and script only."
                     ),
                 },
             ],
@@ -78,8 +94,8 @@ class ScriptGenerator:
                 result = json.loads(response.read().decode("utf-8"))
             message = result["choices"][0]["message"]
             data = json.loads(message["content"])
-            script = re.sub(r"\s+", " ", str(data["script"])).strip()
-            title = re.sub(r"\s+", " ", str(data.get("title", ""))).strip()[:90] or f"Stickman: {topic[:50]}"
+            script = self._normalize_script(str(data["script"]))
+            title = self._normalize_script(str(data.get("title", "")))[:90] or f"Stickman: {topic[:50]}"
         except Exception as exc:
             fallback = self._template(topic)
             fallback["provider"] = f"openai:{model}:fallback"
