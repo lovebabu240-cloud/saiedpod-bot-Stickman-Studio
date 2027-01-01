@@ -17,13 +17,15 @@ class QualityChecker:
         issues: list[str] = []
         if len(text) < self.min_length:
             issues.append("content_too_short")
-        if not 70 <= len(words) <= 100:
-            issues.append("script_outside_70_to_100_words")
-        if "?" not in text[:100] and not re.search(r"\b(wait|look|imagine)\b", text[:80], re.I):
+        if not 85 <= len(words) <= 115:
+            issues.append("script_outside_85_to_115_words")
+        if "?" not in text[:110] and not re.search(r"\b(wait|look|imagine|watch)\b", text[:100], re.I):
             issues.append("weak_opening_hook")
-        if not re.search(r"\b(real problem|the twist)\??", text, re.I):
+        if not re.search(r"\b(real problem|the twist|clean ending|finally)\b", text, re.I):
             issues.append("missing_twist_or_payoff")
-        return {"passed": not issues, "issues": issues, "word_count": len(words), "score": max(0, 100 - 25 * len(issues))}
+        if not re.search(r"\b(finished|done|solved|ending|ended|ended up)\b", text, re.I):
+            issues.append("missing_clear_finish")
+        return {"passed": not issues, "issues": issues, "word_count": len(words), "score": max(0, 100 - 20 * len(issues))}
 
     def check_render(self, render: dict[str, Any], voice: dict[str, Any] | None = None) -> dict[str, Any]:
         issues: list[str] = []
@@ -34,8 +36,12 @@ class QualityChecker:
             issues.append("render_not_full_hd_vertical")
         if int(render.get("fps") or 0) < 24:
             issues.append("frame_rate_too_low")
-        if int(render.get("scene_count") or 0) < 1:
-            issues.append("no_scenes")
+        if int(render.get("scene_count") or 0) < 12:
+            issues.append("too_few_scenes")
+        if int(render.get("unique_background_count") or 0) < 2:
+            issues.append("backgrounds_not_varied")
+        if not render.get("ending_scene_present"):
+            issues.append("missing_ending_scene")
         if not render.get("voice_present"):
             issues.append("voice_missing")
         if render.get("audio") not in {"voice_music_sfx_mixed", "voice_only", "music_only_no_voice"}:
