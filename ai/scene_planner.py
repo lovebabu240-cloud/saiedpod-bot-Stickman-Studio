@@ -20,8 +20,10 @@ class ScenePlanner:
     def _keywords(text: str) -> set[str]:
         return {word.lower() for word in re.findall(r"[a-zA-Z']+", text or "")}
 
-    def _background_for(self, text: str) -> str:
+    def _background_for(self, text: str, index: int, total: int) -> str:
         words = self._keywords(text)
+        if index == total:
+            return "deadline"
         if {"teacher", "class", "school", "homework", "board", "desk"} & words:
             return "classroom"
         if {"hall", "hallway", "corridor", "door"} & words:
@@ -32,33 +34,41 @@ class ScenePlanner:
             return "office"
         if {"outside", "street", "bus", "park"} & words:
             return "street"
-        if {"clock", "deadline", "time"} & words:
+        if {"clock", "deadline", "time", "late"} & words:
             return "deadline"
-        return "classroom"
+        if index <= 2:
+            return "classroom"
+        if index <= max(4, total // 2):
+            return "home" if index % 2 else "classroom"
+        return "hallway" if index % 2 else "office"
 
     def _emotion_for(self, text: str, index: int, total: int) -> str:
         words = self._keywords(text)
         if index == 1:
             return "nervous"
         if index == total:
-            return "relieved" if "finished" in words or "solved" in words else "embarrassed"
+            return "relieved" if {"finished", "solved", "realized", "won"} & words else "embarrassed"
         if {"panic", "worst", "trouble", "wrong", "caught"} & words:
             return "panic"
-        if {"think", "realized", "understand"} & words:
+        if {"think", "realized", "understand", "finally"} & words:
             return "realize"
         if {"laugh", "funny", "smile"} & words:
             return "smile"
+        if {"wait", "hold", "stop"} & words:
+            return "startled"
         return "talking"
 
     def _pose_for(self, text: str, index: int, total: int) -> str:
         words = self._keywords(text)
         if index == total:
             return "react"
-        if {"run", "rush", "panic", "fix", "stop"} & words:
+        if {"run", "rush", "panic", "fix", "stop", "hurry"} & words:
             return "run"
-        if {"think", "realized", "check", "look"} & words:
+        if {"think", "realized", "check", "look", "notice"} & words:
             return "think"
-        if {"ask", "question", "why", "how"} & words:
+        if {"ask", "question", "why", "how", "say"} & words:
+            return "talk"
+        if index == 1:
             return "talk"
         return "react" if index % 2 == 0 else "think"
 
@@ -68,11 +78,26 @@ class ScenePlanner:
             return "closeup_hook"
         if index == total:
             return "pullback_ending"
-        if {"panic", "caught", "wrong"} & words:
+        if {"panic", "caught", "wrong", "boom"} & words:
             return "shake"
-        if {"realized", "finally", "twist"} & words:
+        if {"realized", "finally", "twist", "reveal"} & words:
             return "zoom_reveal"
+        if {"run", "rush", "hurry"} & words:
+            return "tracking"
         return "gentle_pan"
+
+    def _beat_role(self, index: int, total: int, text: str) -> str:
+        if index == 1:
+            return "hook"
+        if index == total:
+            return "ending"
+        if index <= max(3, total // 3):
+            return "setup"
+        if index <= max(6, (total * 2) // 3):
+            return "escalation"
+        if {"finally", "twist", "reveal", "realized"} & self._keywords(text):
+            return "twist"
+        return "payoff"
 
     def _split_sentence(self, sentence: str, desired_parts: int) -> list[str]:
         words = re.findall(r"\S+", sentence)
@@ -91,7 +116,7 @@ class ScenePlanner:
             start += size
             if chunk:
                 chunks.append(" ".join(chunk))
-        if start < len(words):
+        if start < len(words) and chunks:
             chunks[-1] = f"{chunks[-1]} {' '.join(words[start:])}".strip()
         return chunks
 
@@ -151,24 +176,24 @@ class ScenePlanner:
             return []
 
         total = len(beats)
+        word_offsets: list[int] = []
+        cursor = 0
+        for beat in beats:
+            word_offsets.append(cursor)
+            cursor += len(re.findall(r"\b[\w'-]+\b", beat))
+
         scenes: list[dict] = []
         for idx, beat in enumerate(beats, start=1):
             words = re.findall(r"\b[\w'-]+\b", beat)
             duration = max(2, min(4, round(len(words) / 3) or 2))
             if idx == total:
-                duration = max(duration, 3)
+                duration = max(duration, 4)
 
-            background = self._background_for(beat)
-            if background == "classroom":
-                if idx == total:
-                    background = "deadline"
-                elif idx > max(2, total * 2 // 3):
-                    background = "hallway" if idx % 2 else "home"
-                elif idx > max(2, total // 2):
-                    background = "office" if idx % 2 else "home"
-
-            scene_type = "ending" if idx == total else ("hook" if idx == 1 else "story")
+            background = self._background_for(beat, idx, total)
+            scene_type = self._beat_role(idx, total, beat)
             caption = beat if len(beat) <= 110 else f"{beat[:107].rstrip()}..."
+            pose = self._pose_for(beat, idx, total)
+            camera = self._camera_for(beat, idx, total)
             scenes.append(
                 {
                     "index": idx,
@@ -177,17 +202,20 @@ class ScenePlanner:
                     "subtitle": caption,
                     "description": beat,
                     "line": beat,
-                    "word_start": max(0, sum(len(re.findall(r"\b[\w'-]+\b", item)) for item in beats[: idx - 1])),
-                    "word_end": max(0, sum(len(re.findall(r"\b[\w'-]+\b", item)) for item in beats[:idx])),
+                    "word_start": word_offsets[idx - 1],
+                    "word_end": word_offsets[idx - 1] + len(words),
                     "duration_seconds": duration,
                     "characters": ["stickman", "teacher" if "teacher" in self._keywords(beat) else "supporting"],
-                    "actions": [self._pose_for(beat, idx, total)],
+                    "actions": [pose],
+                    "visual_action": pose,
                     "emotion": self._emotion_for(beat, idx, total),
                     "background": background,
-                    "camera": self._camera_for(beat, idx, total),
+                    "camera": camera,
+                    "camera_motion": camera,
                     "transition": "cut" if idx < total else "hold",
                     "scene_type": scene_type,
                     "is_final": idx == total,
+                    "caption_style": "hook" if idx == 1 else ("ending" if idx == total else "standard"),
                 }
             )
 
