@@ -37,10 +37,9 @@ class ProductionOrchestrator:
         cleaned_topic = topic.strip().rstrip(".")
         return (
             f"{title}\n\n"
-            f"A fast stickman Short about {cleaned_topic}.\n"
-            f"Scene count: {scene_count}\n\n"
-            "Built for Shorts pacing: a strong hook, rising chaos, and a clean ending.\n"
-            "Watch the full story and follow for more daily stickman chaos.\n\n"
+            f"A fast stickman comedy Short about {cleaned_topic}.\n"
+            f"A hook, rising chaos, and a clean payoff in a vertical YouTube Short.\n\n"
+            "Subscribe for more daily stickman stories, captions, and animated chaos.\n\n"
             "#shorts #stickman #animation #comedy"
         )
 
@@ -112,6 +111,7 @@ class ProductionOrchestrator:
         if privacy_status not in {"private", "unlisted", "public"}:
             privacy_status = "public"
 
+        expected_channel_id = (os.getenv("YOUTUBE_CHANNEL_ID") or "").strip() or None
         if dry_run:
             upload_result = {"status": "skipped", "privacy_status": privacy_status, "reason": "dry_run"}
         elif self._has_youtube_secrets():
@@ -121,6 +121,7 @@ class ProductionOrchestrator:
                 description=description,
                 tags=tags,
                 privacy_status=privacy_status,
+                expected_channel_id=expected_channel_id,
             )
         else:
             upload_result = {
