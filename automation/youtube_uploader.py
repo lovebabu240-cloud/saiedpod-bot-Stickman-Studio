@@ -45,11 +45,18 @@ class YouTubeUploader:
         creds.refresh(Request())
         return creds
 
-    def upload(self, video_path: str | Path, title: str, description: str, tags: list[str], privacy_status: str = "private") -> dict[str, Any]:
+    @staticmethod
+    def _normalize_privacy_status(privacy_status: str | None) -> str:
+        status = (privacy_status or "public").strip().lower()
+        return status if status in {"private", "unlisted", "public"} else "public"
+
+    def upload(self, video_path: str | Path, title: str, description: str, tags: list[str], privacy_status: str = "public") -> dict[str, Any]:
         self.validate_credentials()
         path = Path(video_path)
         if not path.is_file() or path.stat().st_size == 0:
             raise FileNotFoundError(f"Video file not found: {path}")
+
+        privacy_status = self._normalize_privacy_status(privacy_status)
 
         youtube = build("youtube", "v3", credentials=self._credentials(), cache_discovery=False)
         request_body = {
