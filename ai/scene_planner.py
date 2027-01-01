@@ -3,31 +3,192 @@
 from __future__ import annotations
 
 import re
+from typing import Iterable
 
 
 class ScenePlanner:
-    WORDS_PER_SHOT = 5
+    MIN_SCENES = 12
+    TARGET_SCENES = 14
+    MAX_SCENES = 16
 
-    def plan(self, script: str) -> list[dict]:
-        words = re.findall(r"\S+", (script or "").strip())
+    @staticmethod
+    def _sentences(script: str) -> list[str]:
+        parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", (script or "").strip()) if part.strip()]
+        return parts or [script.strip()] if script and script.strip() else []
+
+    @staticmethod
+    def _keywords(text: str) -> set[str]:
+        return {word.lower() for word in re.findall(r"[a-zA-Z']+", text or "")}
+
+    def _background_for(self, text: str) -> str:
+        words = self._keywords(text)
+        if {"teacher", "class", "school", "homework", "board", "desk"} & words:
+            return "classroom"
+        if {"hall", "hallway", "corridor", "door"} & words:
+            return "hallway"
+        if {"home", "kitchen", "bedroom", "room", "house"} & words:
+            return "home"
+        if {"office", "meeting", "principal"} & words:
+            return "office"
+        if {"outside", "street", "bus", "park"} & words:
+            return "street"
+        if {"clock", "deadline", "time"} & words:
+            return "deadline"
+        return "classroom"
+
+    def _emotion_for(self, text: str, index: int, total: int) -> str:
+        words = self._keywords(text)
+        if index == 1:
+            return "nervous"
+        if index == total:
+            return "relieved" if "finished" in words or "solved" in words else "embarrassed"
+        if {"panic", "worst", "trouble", "wrong", "caught"} & words:
+            return "panic"
+        if {"think", "realized", "understand"} & words:
+            return "realize"
+        if {"laugh", "funny", "smile"} & words:
+            return "smile"
+        return "talking"
+
+    def _pose_for(self, text: str, index: int, total: int) -> str:
+        words = self._keywords(text)
+        if index == total:
+            return "react"
+        if {"run", "rush", "panic", "fix", "stop"} & words:
+            return "run"
+        if {"think", "realized", "check", "look"} & words:
+            return "think"
+        if {"ask", "question", "why", "how"} & words:
+            return "talk"
+        return "react" if index % 2 == 0 else "think"
+
+    def _camera_for(self, text: str, index: int, total: int) -> str:
+        words = self._keywords(text)
+        if index == 1:
+            return "closeup_hook"
+        if index == total:
+            return "pullback_ending"
+        if {"panic", "caught", "wrong"} & words:
+            return "shake"
+        if {"realized", "finally", "twist"} & words:
+            return "zoom_reveal"
+        return "gentle_pan"
+
+    def _split_sentence(self, sentence: str, desired_parts: int) -> list[str]:
+        words = re.findall(r"\S+", sentence)
         if not words:
             return []
+        desired_parts = max(1, min(desired_parts, len(words)))
+        base = len(words) // desired_parts
+        extra = len(words) % desired_parts
+        chunks: list[str] = []
+        start = 0
+        for part_index in range(desired_parts):
+            size = base + (1 if part_index < extra else 0)
+            if size <= 0:
+                size = 1
+            chunk = words[start : start + size]
+            start += size
+            if chunk:
+                chunks.append(" ".join(chunk))
+        if start < len(words):
+            chunks[-1] = f"{chunks[-1]} {' '.join(words[start:])}".strip()
+        return chunks
 
+    def _build_beats(self, sentences: Iterable[str]) -> list[str]:
+        beats: list[str] = []
+        sentence_list = list(sentences)
+        if not sentence_list:
+            return beats
+
+        for sentence in sentence_list:
+            words = re.findall(r"\S+", sentence)
+            if len(words) <= 8:
+                beats.append(sentence.strip())
+            elif len(words) <= 16:
+                beats.extend(self._split_sentence(sentence, 2))
+            else:
+                beats.extend(self._split_sentence(sentence, 3))
+
+        while len(beats) < self.MIN_SCENES and beats:
+            longest_index = max(range(len(beats)), key=lambda idx: len(re.findall(r"\S+", beats[idx])))
+            beat = beats.pop(longest_index)
+            words = re.findall(r"\S+", beat)
+            midpoint = max(1, len(words) // 2)
+            left = " ".join(words[:midpoint]).strip()
+            right = " ".join(words[midpoint:]).strip()
+            if left:
+                beats.insert(longest_index, left)
+            if right:
+                beats.insert(longest_index + (1 if left else 0), right)
+            if len(words) <= 2:
+                beats.insert(longest_index, beat)
+                break
+
+        if len(beats) > self.MAX_SCENES:
+            merged: list[str] = []
+            cursor = 0
+            target = self.TARGET_SCENES
+            remaining = len(beats)
+            while cursor < len(beats):
+                take = max(1, round(remaining / target))
+                merged.append(" ".join(beats[cursor : cursor + take]).strip())
+                cursor += take
+                remaining = len(beats) - cursor
+                target = max(1, target - 1)
+            beats = [beat for beat in merged if beat]
+
+        return beats
+
+    def plan(self, script: str) -> list[dict]:
+        script = (script or "").strip()
+        if not script:
+            return []
+
+        sentences = self._sentences(script)
+        beats = self._build_beats(sentences)
+        if not beats:
+            return []
+
+        total = len(beats)
         scenes: list[dict] = []
-        for start in range(0, len(words), self.WORDS_PER_SHOT):
-            chunk = words[start : start + self.WORDS_PER_SHOT]
-            idx = len(scenes) + 1
+        for idx, beat in enumerate(beats, start=1):
+            words = re.findall(r"\b[\w'-]+\b", beat)
+            duration = max(2, min(4, round(len(words) / 3) or 2))
+            if idx == total:
+                duration = max(duration, 3)
+
+            background = self._background_for(beat)
+            if background == "classroom":
+                if idx == total:
+                    background = "deadline"
+                elif idx > max(2, total * 2 // 3):
+                    background = "hallway" if idx % 2 else "home"
+                elif idx > max(2, total // 2):
+                    background = "office" if idx % 2 else "home"
+
+            scene_type = "ending" if idx == total else ("hook" if idx == 1 else "story")
+            caption = beat if len(beat) <= 110 else f"{beat[:107].rstrip()}..."
             scenes.append(
                 {
                     "index": idx,
                     "title": f"Shot {idx:02d}",
-                    "caption": " ".join(chunk),
-                    "description": " ".join(chunk),
-                    "word_start": start,
-                    "word_end": start + len(chunk),
-                    "duration_seconds": 2,
-                    "characters": ["stickman"],
-                    "actions": ["think" if idx % 3 else "react"],
+                    "caption": caption,
+                    "subtitle": caption,
+                    "description": beat,
+                    "line": beat,
+                    "word_start": max(0, sum(len(re.findall(r"\b[\w'-]+\b", item)) for item in beats[: idx - 1])),
+                    "word_end": max(0, sum(len(re.findall(r"\b[\w'-]+\b", item)) for item in beats[:idx])),
+                    "duration_seconds": duration,
+                    "characters": ["stickman", "teacher" if "teacher" in self._keywords(beat) else "supporting"],
+                    "actions": [self._pose_for(beat, idx, total)],
+                    "emotion": self._emotion_for(beat, idx, total),
+                    "background": background,
+                    "camera": self._camera_for(beat, idx, total),
+                    "transition": "cut" if idx < total else "hold",
+                    "scene_type": scene_type,
+                    "is_final": idx == total,
                 }
             )
+
         return scenes
