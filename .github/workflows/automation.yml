@@ -11,7 +11,7 @@ on:
         description: Upload visibility
         required: false
         type: choice
-        default: private
+        default: public
         options:
           - private
           - unlisted
@@ -33,7 +33,7 @@ jobs:
       YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-      YOUTUBE_PRIVACY_STATUS: ${{ github.event.inputs.privacy_status || secrets.YOUTUBE_PRIVACY_STATUS || 'private' }}
+      YOUTUBE_PRIVACY_STATUS: ${{ github.event.inputs.privacy_status || secrets.YOUTUBE_PRIVACY_STATUS || 'public' }}
     steps:
       - uses: actions/checkout@v4
       - name: Verify required YouTube secrets
